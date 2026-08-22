@@ -132,6 +132,20 @@ st.markdown("""
         padding: 20px;
         margin-bottom: 20px;
     }
+    .profile-card {
+        background: rgba(30, 41, 59, 0.7);
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 12px;
+    }
+    .step-card {
+        background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.8));
+        border-left: 4px solid #38BDF8;
+        border-radius: 8px;
+        padding: 14px 18px;
+        margin-bottom: 12px;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -277,8 +291,9 @@ prediction = run_full_prediction(
 
 standing = prediction["standing"]
 
-# Main Tabs
-tab_verdict, tab_colleges, tab_seat_matrix, tab_analytics, tab_export = st.tabs([
+# Main Tabs (Including the New Dedicated Profile & Strategy Plan Section)
+tab_plan, tab_verdict, tab_colleges, tab_seat_matrix, tab_analytics, tab_export = st.tabs([
+    "🎯 Candidate Profile & Action Plan",
     "📊 Admission Verdict & Standing",
     "🏥 College Predictor & Allotment",
     "🏛️ Official Seat Matrix Explorer",
@@ -286,7 +301,121 @@ tab_verdict, tab_colleges, tab_seat_matrix, tab_analytics, tab_export = st.tabs(
     "📥 Download Dossier"
 ])
 
-# ==================== TAB 1: ADMISSION VERDICT & STANDING ====================
+# ==================== TAB 1: CANDIDATE PROFILE & ACTION PLAN ====================
+with tab_plan:
+    st.markdown("### 🎯 Candidate Profile & Strategic Counselling Action Plan")
+    st.markdown("Comprehensive diagnostic profile, statutory quota breakdown, competitive positioning, and step-by-step admission roadmap.")
+
+    # Candidate Profile Overview Cards
+    pcol1, pcol2, pcol3 = st.columns(3)
+    with pcol1:
+        st.markdown(f"""
+        <div class="profile-card">
+            <h4 style="margin:0 0 10px 0; color:#38BDF8;">👤 Candidate Identity</h4>
+            <p><b>Name:</b> {standing['matched_name']}</p>
+            <p><b>Registration ID:</b> {standing['reg_id']}</p>
+            <p><b>NEET Roll No:</b> {standing['roll_no']}</p>
+            <p><b>Gender:</b> {standing['gender']} {('(33.3% Women Horizontal Quota Active)' if standing['gender']=='Female' else '')}</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with pcol2:
+        st.markdown(f"""
+        <div class="profile-card">
+            <h4 style="margin:0 0 10px 0; color:#818CF8;">📊 Academic Standing</h4>
+            <p><b>NEET All India Rank:</b> #{standing['neet_rank']:,}</p>
+            <p><b>NEET Score:</b> {standing['neet_score']} / 720</p>
+            <p><b>AP State Merit Rank:</b> #{standing['state_merit_rank']:,} (Top {100-standing['state_percentile']:.1f}%)</p>
+            <p><b>State Percentile:</b> {standing['state_percentile']}%</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with pcol3:
+        st.markdown(f"""
+        <div class="profile-card">
+            <h4 style="margin:0 0 10px 0; color:#34D399;">🏛️ Reservation & Quota Profile</h4>
+            <p><b>Social Category:</b> {standing['category']} (Statutory Share: {RESERVATION_PERCENTAGES.get(standing['category'], 50)}%)</p>
+            <p><b>Local Area:</b> {standing['area']} Region (85% Local Protection)</p>
+            <p><b>EWS Status:</b> {standing['ews']} {('(10% Supernumerary Eligible)' if standing['ews']=='Yes' else '')}</p>
+            <p><b>Minority Quota:</b> {standing['minority']}</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # Competitive Advantage Metrics
+    st.markdown("### 🔍 Profile Competitive Intelligence & Advantage Index")
+    cc1, cc2, cc3, cc4 = st.columns(4)
+    with cc1:
+        st.metric("Total AP Competitors", f"{standing['total_applicants']:,}", "State Applicant Pool")
+    with cc2:
+        st.metric(f"{standing['category']} Competitors", f"{standing['total_in_category']:,}", f"Category Rank #{standing['state_category_rank']:,}")
+    with cc3:
+        st.metric(f"{standing['area']} Local {standing['category']}", f"{standing['total_in_area_category']:,}", f"Local Rank #{standing['area_category_rank']:,}")
+    with cc4:
+        # Category Advantage Factor
+        cat_mult = round(standing["state_merit_rank"] / max(1, standing["state_category_rank"]), 1)
+        st.metric("Category Advantage Multiplier", f"{cat_mult}x", f"Rank #{standing['state_category_rank']} vs Overall #{standing['state_merit_rank']}")
+
+    st.markdown("<br>", unsafe_allow_html=True)
+
+    # Strategic Action Plan (Phased Roadmap)
+    st.markdown("### 🗺️ Round-by-Round Strategic Action Roadmap")
+
+    st.markdown(f"""
+    <div class="step-card">
+        <h4 style="margin:0 0 6px 0; color:#38BDF8;">📍 Phase 1: Document Verification & Grievance Window</h4>
+        <p style="margin:0; line-height:1.5; color:#CBD5E1;">
+        Ensure your uploaded caste certificate (MeeSeva/Integrated for {standing['category']}), 
+        study certificates (Class 6 to 12) for <b>{standing['area']} Local Status</b>, and EWS certificate (if applicable) 
+        are approved without defects. If any discrepancy appears on the provisional merit list, submit grievances via the official student portal immediately.
+        </p>
+    </div>
+    <div class="step-card">
+        <h4 style="margin:0 0 6px 0; color:#818CF8;">📍 Phase 2: Round 1 Web Options Choice Filling Strategy</h4>
+        <p style="margin:0; line-height:1.5; color:#CBD5E1;">
+        <b>Recommended Order for Rank #{standing['neet_rank']:,}:</b><br>
+        1. <b>Tier-1 Apex Govt Colleges:</b> Andhra Medical College, GMC Guntur, SVMC Tirupati, Kurnool Medical College.<br>
+        2. <b>Established District Govt Colleges:</b> RMC Kakinada, SMC Vijayawada, ACSR Nellore, GMC Anantapur, GMC Kadapa.<br>
+        3. <b>New Govt Medical Colleges:</b> GMC Vizianagaram, Rajamahendravaram, Eluru, Machilipatnam, Nandyal, Piduguralla, Pulivendula.<br>
+        4. <b>Top Category-A Private Medical Colleges:</b> ASRAM Eluru, Narayana Nellore, NRI Guntur, GSL Rajahmundry, PES Kuppam, Apollo Chittoor.<br>
+        5. <b>BDS Dental Backup:</b> Govt Dental College Vijayawada & RIMS Kadapa.
+        </p>
+    </div>
+    <div class="step-card">
+        <h4 style="margin:0 0 6px 0; color:#34D399;">📍 Phase 3: Round 2 Upgradation & Sliding Protocol</h4>
+        <p style="margin:0; line-height:1.5; color:#CBD5E1;">
+        If allotted a Category-A or Government seat in Round 1, complete the reporting formalities to retain your seat security. 
+        Opt for <b>Web Options Sliding</b> in Round 2 to compete for premier college upgradation without losing your initial seat.
+        </p>
+    </div>
+    <div class="step-card">
+        <h4 style="margin:0 0 6px 0; color:#F59E0B;">📍 Phase 4: Financial Planning & Fee Structure</h4>
+        <p style="margin:0; line-height:1.5; color:#CBD5E1;">
+        • <b>Government MBBS / BDS (State Quota):</b> Tuition Fee: <b>₹15,000 / year</b> (University Registration Fee: ~₹10,600).<br>
+        • <b>Private Medical College Category-A (Convenor):</b> Government-regulated Tuition Fee: <b>₹16,500 / year</b>.<br>
+        • <b>Private Medical College Category-B (Management Quota):</b> Tuition Fee: <b>₹12,00,000 to ₹13,20,000 / year</b>.<br>
+        • <b>Private BDS Dental (Cat-A):</b> Tuition Fee: <b>₹14,000 / year</b>.
+        </p>
+    </div>
+    <div class="step-card">
+        <h4 style="margin:0 0 6px 0; color:#EF4444;">📍 Phase 5: Mandatory Document Verification Checklist</h4>
+        <p style="margin:0; line-height:1.5; color:#CBD5E1;">
+        Keep the following original documents along with 3 sets of attested photocopies ready:<br>
+        ✅ NEET UG Admit Card & Score Card 2026<br>
+        ✅ SSC / 10th Class Marks Memo (Date of Birth Proof)<br>
+        ✅ Intermediate / 10+2 Marks Memo (Bi.P.C)<br>
+        ✅ Study Certificates from Class 6 to Intermediate (Local Area verification)<br>
+        ✅ Integrated Caste Certificate (for BC / SC / ST candidates from MeeSeva)<br>
+        ✅ EWS Income & Asset Certificate for 2026-27 (if applicable)<br>
+        ✅ Transfer Certificate (TC) & Residence Certificate<br>
+        ✅ Recent Passport Size Photographs (10 copies)
+        </p>
+    </div>
+    """, unsafe_allow_html=True)
+
+
+# ==================== TAB 2: ADMISSION VERDICT & STANDING ====================
 with tab_verdict:
     box_class = (
         "verdict-box-green" if prediction["verdict_color"] == "green"
@@ -357,7 +486,7 @@ with tab_verdict:
     st.plotly_chart(create_cutoff_comparison_chart(all_colleges_for_chart, standing["neet_rank"], max_colleges=12), use_container_width=True)
 
 
-# ==================== TAB 2: COLLEGE PREDICTOR & ALLOTMENT ====================
+# ==================== TAB 3: COLLEGE PREDICTOR & ALLOTMENT ====================
 with tab_colleges:
     st.markdown("### 🏥 Real-Time College Admission Predictor")
     st.markdown("Comprehensive evaluation across all 19 Govt Medical Colleges, 20 Private Medical Colleges, Deemed Pools, and 16 Dental Colleges.")
@@ -461,7 +590,7 @@ with tab_colleges:
         st.warning("No colleges found matching the selected filters.")
 
 
-# ==================== TAB 3: OFFICIAL SEAT MATRIX EXPLORER ====================
+# ==================== TAB 4: OFFICIAL SEAT MATRIX EXPLORER ====================
 with tab_seat_matrix:
     st.markdown("### 🏛️ Official AP NMC Seat Matrix Directory")
     st.markdown("""
@@ -556,7 +685,7 @@ with tab_seat_matrix:
         st.metric("Total BDS Dental Seats", f"{sum(c['total_seats'] for c in DENTAL_COLLEGES):,} across 16 Colleges")
 
 
-# ==================== TAB 4: COMPETITION & RANK ANALYTICS ====================
+# ==================== TAB 5: COMPETITION & RANK ANALYTICS ====================
 with tab_analytics:
     st.markdown("### 📈 AP NEET Merit List & Competition Analytics")
     st.markdown(f"Deep statistical breakdown of all **14,310 verified candidates** from the official merit list.")
@@ -586,7 +715,7 @@ with tab_analytics:
     st.dataframe(pd.DataFrame(res_rows), use_container_width=True, hide_index=True)
 
 
-# ==================== TAB 5: DOWNLOAD DOSSIER ====================
+# ==================== TAB 6: DOWNLOAD DOSSIER ====================
 with tab_export:
     st.markdown("### 📥 Export Your Personalized Counselling Report")
     st.markdown("Download comprehensive admission evaluation dossier with college choice order, fee details, and category standings.")
