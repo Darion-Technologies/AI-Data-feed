@@ -9,15 +9,26 @@ from typing import Dict, List, Any, Optional
 import pandas as pd
 import numpy as np
 
-from medical_predictor.seat_matrix import (
-    get_all_medical_colleges,
-    get_all_dental_colleges,
-    GOVERNMENT_MEDICAL_COLLEGES,
-    PRIVATE_MEDICAL_COLLEGES,
-    DEEMED_MEDICAL_COLLEGES,
-    DENTAL_COLLEGES
-)
-from medical_predictor.reservation_rules import calculate_college_quotas
+try:
+    from seat_matrix import (
+        get_all_medical_colleges,
+        get_all_dental_colleges,
+        GOVERNMENT_MEDICAL_COLLEGES,
+        PRIVATE_MEDICAL_COLLEGES,
+        DEEMED_MEDICAL_COLLEGES,
+        DENTAL_COLLEGES
+    )
+    from reservation_rules import calculate_college_quotas
+except ImportError:
+    from medical_predictor.seat_matrix import (
+        get_all_medical_colleges,
+        get_all_dental_colleges,
+        GOVERNMENT_MEDICAL_COLLEGES,
+        PRIVATE_MEDICAL_COLLEGES,
+        DEEMED_MEDICAL_COLLEGES,
+        DENTAL_COLLEGES
+    )
+    from medical_predictor.reservation_rules import calculate_college_quotas
 
 
 def compute_candidate_standing(
@@ -34,7 +45,6 @@ def compute_candidate_standing(
     total_applicants = len(df_merit)
     ranks = df_merit["NEET Rank"].values
 
-    # Check if exact candidate exists in merit list
     match = df_merit[df_merit["NEET Rank"] == neet_rank]
     if not match.empty:
         cand = match.iloc[0]
@@ -47,7 +57,6 @@ def compute_candidate_standing(
         reg_id = str(cand["Registration ID"])
         roll_no = str(cand["NEET Roll No"])
     else:
-        # Simulate position
         state_merit_rank = int((df_merit["NEET Rank"] < neet_rank).sum() + 1)
         state_cat_rank = int(((df_merit["NEET Rank"] < neet_rank) & (df_merit["Category"] == category)).sum() + 1)
         area_cat_rank = int(((df_merit["NEET Rank"] < neet_rank) & (df_merit["Category"] == category) & (df_merit["Area"] == area)).sum() + 1)
@@ -60,7 +69,6 @@ def compute_candidate_standing(
         reg_id = "SIMULATED"
         roll_no = "N/A"
 
-    # Count total competitors in same category and area
     total_in_category = int((df_merit["Category"] == category).sum())
     total_in_area_category = int(((df_merit["Category"] == category) & (df_merit["Area"] == area)).sum())
 
@@ -102,7 +110,6 @@ def evaluate_college_probability(
     col_type = college.get("type", "Government")
     is_minority_col = "Minority" in col_type
 
-    # Base category cutoff selection
     if category == "OC":
         base_cutoff = college.get("cutoff_rank_oc", 30000)
     elif category == "BC-A":
@@ -118,7 +125,7 @@ def evaluate_college_probability(
     elif "SC" in category:
         base_cutoff = college.get("cutoff_rank_sc", int(college.get("cutoff_rank_oc", 30000) * 2.8))
         if "SC G-I" in category:
-            base_cutoff = int(base_cutoff * 1.15)  # Group I priority
+            base_cutoff = int(base_cutoff * 1.15)
         elif "SC G-II" in category:
             base_cutoff = int(base_cutoff * 1.05)
     elif category == "ST":
@@ -126,31 +133,24 @@ def evaluate_college_probability(
     else:
         base_cutoff = college.get("cutoff_rank_oc", 30000)
 
-    # Adjust for EWS (10% bonus threshold in eligible colleges)
     if ews == "Yes" and category == "OC":
         base_cutoff = int(base_cutoff * 1.12)
 
-    # Adjust for Female horizontal quota (5% bonus threshold)
     if gender == "Female":
         base_cutoff = int(base_cutoff * 1.06)
 
-    # Adjust for Minority Colleges
     if is_minority_col and minority == "Muslim":
-        base_cutoff = int(base_cutoff * 1.60)  # Significant advantage in Muslim minority colleges
+        base_cutoff = int(base_cutoff * 1.60)
 
-    # Adjust for Local Area vs Non-Local (Presidential Order 85:15)
     is_local = (area == col_region) or (col_region == "AU/SVU")
     if not is_local:
-        # Non-local pool is only 15%, so cutoff is significantly tighter
         base_cutoff = int(base_cutoff * 0.70)
 
-    # Calculate Probability Index
     if rank <= 0:
         ratio = 0.0
     else:
         ratio = base_cutoff / rank
 
-    # Assign Probability Status & Confidence Score
     if ratio >= 1.25:
         prob_status = "CONFIRMED"
         prob_pct = min(99, int(90 + (ratio - 1.25) * 20))
@@ -220,7 +220,6 @@ def run_full_prediction(
     df_merit: pd.DataFrame
 ) -> Dict[str, Any]:
     """Execute complete counselling evaluation across MBBS and BDS colleges."""
-    # 1. Candidate standing in state merit list
     standing = compute_candidate_standing(
         neet_rank=neet_rank,
         neet_score=neet_score,
@@ -232,34 +231,29 @@ def run_full_prediction(
         df_merit=df_merit
     )
 
-    # 2. Evaluate all Government Medical Colleges
     govt_mbbs_predictions = [
         evaluate_college_probability(col, standing)
         for col in GOVERNMENT_MEDICAL_COLLEGES
     ]
     govt_mbbs_predictions.sort(key=lambda x: x["probability_percentage"], reverse=True)
 
-    # 3. Evaluate all Private Medical Colleges (Cat A Convener)
     pvt_mbbs_predictions = [
         evaluate_college_probability(col, standing)
         for col in PRIVATE_MEDICAL_COLLEGES
     ]
     pvt_mbbs_predictions.sort(key=lambda x: x["probability_percentage"], reverse=True)
 
-    # 4. Evaluate Deemed Medical Colleges
     deemed_mbbs_predictions = [
         evaluate_college_probability(col, standing)
         for col in DEEMED_MEDICAL_COLLEGES
     ]
 
-    # 5. Evaluate Dental (BDS) Colleges
     bds_predictions = [
         evaluate_college_probability(col, standing)
         for col in DENTAL_COLLEGES
     ]
     bds_predictions.sort(key=lambda x: x["probability_percentage"], reverse=True)
 
-    # 6. Synthesize Overall Verdict
     confirmed_govt = [c for c in govt_mbbs_predictions if c["probability_status"] in ["CONFIRMED", "HIGH CHANCE"]]
     confirmed_pvt_a = [c for c in pvt_mbbs_predictions if c["probability_status"] in ["CONFIRMED", "HIGH CHANCE"]]
     confirmed_bds_govt = [c for c in bds_predictions if "Government" in c["type"] and c["probability_status"] in ["CONFIRMED", "HIGH CHANCE"]]
