@@ -1,0 +1,17 @@
+[Unit]
+Description=AP NEET UG MBBS & Dental Seat Predictor Studio Service
+After=network.target
+
+[Service]
+Type=simple
+User=azureuser
+WorkingDirectory=/home/azureuser/pdf-converter
+ExecStart=/home/azureuser/pdf-converter/.venv/bin/streamlit run ap_neet_app.py --server.headless=true --server.address=0.0.0.0 --server.port=8501
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

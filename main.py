@@ -98,7 +98,7 @@ def main():
     parser = argparse.ArgumentParser(
         description="Universal Lossless PDF to Excel/CSV and AI Dataset Converter."
     )
-    parser.add_argument("pdf_input", help="Path to input PDF file or folder containing PDFs")
+    parser.add_argument("pdf_input", nargs="?", default=None, help="Path to input PDF file or folder containing PDFs")
     parser.add_argument(
         "--output-dir", "-o", default="./output", help="Directory to save exported files (default: ./output)"
     )
@@ -115,8 +115,47 @@ def main():
     parser.add_argument(
         "--no-borderless", action="store_true", help="Disable borderless/stream table detection"
     )
+    parser.add_argument(
+        "--predict", "-p", type=int, default=None, help="Predict AP MBBS/BDS admission for a given NEET All India Rank"
+    )
+    parser.add_argument(
+        "--category", "-c", default="OC", help="Category for prediction (OC, BC-A, BC-B, BC-C, BC-D, BC-E, SC G-I, SC G-II, SC G-III, ST)"
+    )
+    parser.add_argument(
+        "--area", "-a", default="AU", help="Local Area (AU, SVU, APNL)"
+    )
 
     args = parser.parse_args()
+
+    if args.predict is not None:
+        from medical_predictor.data_loader import load_merit_dataset
+        from medical_predictor.prediction_engine import run_full_prediction
+        df_merit = load_merit_dataset()
+        pred = run_full_prediction(
+            neet_rank=args.predict,
+            neet_score=600,
+            category=args.category,
+            area=args.area,
+            gender="Male",
+            ews="No",
+            minority="Non-Minority",
+            df_merit=df_merit
+        )
+        print(f"\n=======================================================")
+        print(f"  AP NEET UG MBBS & BDS Admission Predictor")
+        print(f"  Rank: #{args.predict} | Category: {args.category} | Area: {args.area}")
+        print(f"=======================================================")
+        print(f"  • State Merit Rank: #{pred['standing']['state_merit_rank']}")
+        print(f"  • Category Rank: #{pred['standing']['state_category_rank']}")
+        print(f"  • Verdict: {pred['verdict_title']}")
+        print(f"  • Message: {pred['verdict_message']}")
+        print(f"  • Confirmed Govt Colleges: {pred['confirmed_govt_count']}")
+        print(f"  • Confirmed Private Cat-A Colleges: {pred['confirmed_pvt_a_count']}\n")
+        return
+
+    if not args.pdf_input:
+        parser.print_help()
+        sys.exit(1)
 
     input_path = os.path.abspath(args.pdf_input)
     if not os.path.exists(input_path):
