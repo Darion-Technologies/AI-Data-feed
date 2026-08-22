@@ -1,0 +1,92 @@
+{
+  "_schema_version": "1.0",
+  "_description": "Official source provenance manifest for AP NEET UG 2026-27 data. Every claim in the prediction engine must trace to a source_id listed here.",
+  "_policy": "No source_id → no authoritative claim. If status is not 'verified', the system must display 'Data pending verification' rather than 'Official'.",
+
+  "sources": [
+    {
+      "source_id": "AP-YSRUHS-2026-27-SEAT-MATRIX-001",
+      "authority": "Dr. YSR University of Health Sciences (YSRUHS)",
+      "document_title": "Seat Matrix for Admission into MBBS/BDS Courses for the Academic Year 2026-27",
+      "academic_year": "2026-27",
+      "published_at": null,
+      "retrieved_at": "2026-08-22",
+      "source_url": null,
+      "sha256": null,
+      "status": "PENDING_VERIFICATION",
+      "notes": "Seat counts entered from NMC public data. Awaiting official gazette notification URL and SHA-256."
+    },
+    {
+      "source_id": "NMC-2026-27-STATE-MATRIX-AP-001",
+      "authority": "National Medical Commission (NMC)",
+      "document_title": "State-wise Seat Matrix 2026-27 — Andhra Pradesh",
+      "academic_year": "2026-27",
+      "published_at": null,
+      "retrieved_at": "2026-08-22",
+      "source_url": "https://www.nmc.org.in/",
+      "sha256": null,
+      "status": "PENDING_VERIFICATION",
+      "notes": "Total 7,465 MBBS seats entered from published NMC state matrix. Official PDF URL required."
+    },
+    {
+      "source_id": "AP-YSRUHS-2026-27-MERIT-LIST-001",
+      "authority": "Dr. YSR University of Health Sciences (YSRUHS)",
+      "document_title": "Provisional Merit List for NEET UG Admissions 2026-27",
+      "academic_year": "2026-27",
+      "published_at": "2026-08-22",
+      "retrieved_at": "2026-08-22",
+      "source_url": null,
+      "sha256": null,
+      "status": "LOADED_FROM_PDF_PIPELINE",
+      "notes": "14,310 candidate records extracted from official PDF tables via OCR pipeline. SHA-256 of source PDF required."
+    },
+    {
+      "source_id": "AP-GO-371D-LOCAL-AREA-RULES",
+      "authority": "Government of Andhra Pradesh — Presidential Order",
+      "document_title": "Presidential Order on Admission to Educational Institutions in Andhra Pradesh (GO 371-D)",
+      "academic_year": "PERMANENT",
+      "published_at": null,
+      "retrieved_at": null,
+      "source_url": null,
+      "sha256": null,
+      "status": "PENDING_VERIFICATION",
+      "notes": "Local area (85% AU/SVU + 15% other) percentages must be verified from the current applicable Presidential Order. Do NOT hardcode 85/15 without this source."
+    },
+    {
+      "source_id": "AP-YSRUHS-2026-27-RESERVATION-RULES-001",
+      "authority": "Dr. YSR University of Health Sciences (YSRUHS)",
+      "document_title": "Reservation Rules for Medical Admissions 2026-27 — AP State Notification",
+      "academic_year": "2026-27",
+      "published_at": null,
+      "retrieved_at": null,
+      "source_url": null,
+      "sha256": null,
+      "status": "PENDING_VERIFICATION",
+      "notes": "All category percentages (OC, BC-A/B/C/D/E, SC, ST, EWS, Women) must be re-verified from this year's official notification before encoding in the rule engine."
+    },
+    {
+      "source_id": "AP-YSRUHS-2026-27-FEE-STRUCTURE-001",
+      "authority": "Dr. YSR University of Health Sciences (YSRUHS) / AFRC",
+      "document_title": "Fee Structure for MBBS/BDS Admissions 2026-27",
+      "academic_year": "2026-27",
+      "published_at": null,
+      "retrieved_at": null,
+      "source_url": null,
+      "sha256": null,
+      "status": "PENDING_VERIFICATION",
+      "notes": "All fee values must be validated from the current AFRC (Admission and Fee Regulatory Committee) gazette order. Fees must NOT silently carry forward from previous years."
+    },
+    {
+      "source_id": "MCC-2026-27-AIQ-SEAT-MATRIX-AP",
+      "authority": "Medical Counselling Committee (MCC), DGHS",
+      "document_title": "All India Quota Seat Matrix 2026-27 — Andhra Pradesh",
+      "academic_year": "2026-27",
+      "published_at": null,
+      "retrieved_at": null,
+      "source_url": "https://mcc.nic.in/",
+      "sha256": null,
+      "status": "PENDING_VERIFICATION",
+      "notes": "803 AIQ MBBS seats for AP entered from public data. Verify against official MCC seat matrix notification."
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "_schema_version": "1.0",
+  "_source_id": "MCC-2026-27-AIQ-SEAT-MATRIX-AP",
+  "_authority": "Medical Counselling Committee (MCC), DGHS",
+  "_academic_year": "2026-27",
+  "_last_verified": "PENDING",
+  "_notes": "Deemed universities participate via MCC central counselling. Seats not available under AP State Convenor route.",
+
+  "colleges": [
+    {
+      "code": "SRI-RAMACHANDRA-CHN",
+      "name": "Sri Ramachandra Institute of Higher Education and Research",
+      "city": "Chennai",
+      "district": "Chennai",
+      "region": "OUTSIDE_AP",
+      "type": "Deemed University",
+      "total_mbbs_seats": 150,
+      "authority": "MCC Deemed",
+      "source_id": "MCC-2026-27-AIQ-SEAT-MATRIX-AP",
+      "status": "PENDING_VERIFICATION"
+    },
+    {
+      "code": "CHETTINAD-CHN",
+      "name": "Chettinad Hospital and Research Institute",
+      "city": "Kanchipuram",
+      "district": "Kanchipuram",
+      "region": "OUTSIDE_AP",
+      "type": "Deemed University",
+      "total_mbbs_seats": 100,
+      "authority": "MCC Deemed",
+      "source_id": "MCC-2026-27-AIQ-SEAT-MATRIX-AP",
+      "status": "PENDING_VERIFICATION"
+    }
+  ],
+
+  "_reconciliation": {
+    "total_colleges": 2,
+    "total_mbbs_seats": 250,
+    "_note": "PENDING RECONCILIATION — expected: 250 (from NMC-2026-27-STATE-MATRIX-AP-001). Deemed seats accessible to AP candidates via MCC centralized counselling only."
+  }
+}

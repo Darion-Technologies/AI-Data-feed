@@ -19,20 +19,12 @@ CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 if CURRENT_DIR not in sys.path:
     sys.path.insert(0, CURRENT_DIR)
 
-# Local imports
+# ── Domain layer imports (Phase 6 adapter) ───────────────────────────────────
 try:
     from data_loader import load_merit_dataset, search_candidate
-    from seat_matrix import (
-        get_seat_matrix_summary,
-        get_all_medical_colleges,
-        get_all_dental_colleges,
-        GOVERNMENT_MEDICAL_COLLEGES,
-        PRIVATE_MEDICAL_COLLEGES,
-        DEEMED_MEDICAL_COLLEGES,
-        DENTAL_COLLEGES
-    )
-    from reservation_rules import RESERVATION_PERCENTAGES
-    from prediction_engine import run_full_prediction
+    from prediction_adapter import run_prediction_safe
+    from domain.seat_matrix import SeatMatrixRepository
+    from data.provenance import get_registry
     from visualizations import (
         create_rank_score_curve,
         create_category_distribution_chart,
@@ -42,17 +34,9 @@ try:
     )
 except ImportError:
     from medical_predictor.data_loader import load_merit_dataset, search_candidate
-    from medical_predictor.seat_matrix import (
-        get_seat_matrix_summary,
-        get_all_medical_colleges,
-        get_all_dental_colleges,
-        GOVERNMENT_MEDICAL_COLLEGES,
-        PRIVATE_MEDICAL_COLLEGES,
-        DEEMED_MEDICAL_COLLEGES,
-        DENTAL_COLLEGES
-    )
-    from medical_predictor.reservation_rules import RESERVATION_PERCENTAGES
-    from medical_predictor.prediction_engine import run_full_prediction
+    from medical_predictor.prediction_adapter import run_prediction_safe
+    from medical_predictor.domain.seat_matrix import SeatMatrixRepository
+    from medical_predictor.data.provenance import get_registry
     from medical_predictor.visualizations import (
         create_rank_score_curve,
         create_category_distribution_chart,
@@ -307,28 +291,32 @@ st.markdown("""
 
 @st.cache_data(show_spinner="Loading official AP NEET Merit List & Seat Matrix...")
 def get_cached_data():
-    """Load cleaned merit list dataset and matrix summary."""
+    """Load merit list and seat matrix from the new domain layer."""
     df = load_merit_dataset()
-    summary = get_seat_matrix_summary()
-    return df, summary
+    repo = SeatMatrixRepository.load("2026-27")
+    summary = repo.summary()
+    return df, summary, repo
 
 
 # Load master data
 try:
-    df_merit, seat_summary = get_cached_data()
+    df_merit, seat_summary, _seat_repo = get_cached_data()
 except Exception as e:
     st.error(f"Error loading dataset: {e}")
     st.stop()
 
-# Header Container
+# Header Container — honest source verification badge
+_prov = get_registry()
+_source_badge_text = _prov.site_verification_badge()
+_data_badge, _data_badge_type = _seat_repo.ui_verification_badge()
 st.markdown(f"""
 <div class="header-container">
     <div class="main-title">
-        <span>🩺 AP NEET UG MBBS & BDS Seat Predictor</span>
-        <span class="live-badge">🟢 2026-27 Official Data Active</span>
+        <span>🩺 AP NEET UG MBBS &amp; BDS Seat Intelligence 2026-27</span>
+        <span class="live-badge" title="{_source_badge_text}">{_data_badge}</span>
     </div>
     <div class="sub-title">
-        Official Dr. YSRUHS / NTRUHS State Merit Data Engine & National Medical Commission (NMC) Seat Allocation Simulator
+        Dr. YSRUHS / YSRUHS Merit Data Engine &amp; NMC Seat Matrix — {_source_badge_text}
     </div>
 </div>
 """, unsafe_allow_html=True)
@@ -346,25 +334,25 @@ with kcol1:
 with kcol2:
     st.markdown(f"""
     <div class="kpi-card">
-        <div class="kpi-number" style="color: #818CF8;">{seat_summary['total_aiq_mbbs_seats']:,}</div>
-        <div class="kpi-label">All India Quota (AIQ)</div>
-        <div class="kpi-subtext">15% Central MCC Pool</div>
+        <div class="kpi-number" style="color: #818CF8;">{seat_summary.get('govt_mbbs_seats', 0) + seat_summary.get('pvt_mbbs_seats', 0):,}</div>
+        <div class="kpi-label">AIQ (pending verification)</div>
+        <div class="kpi-subtext">⚠️ Approx 15% of Govt — MCC source needed</div>
     </div>
     """, unsafe_allow_html=True)
 with kcol3:
     st.markdown(f"""
     <div class="kpi-card">
-        <div class="kpi-number" style="color: #34D399;">{seat_summary['total_state_mbbs_seats']:,}</div>
-        <div class="kpi-label">State Quota Pool</div>
-        <div class="kpi-subtext">85% Dr. YSRUHS Counselling</div>
+        <div class="kpi-number" style="color: #34D399;">{seat_summary.get('govt_mbbs_seats', 0):,}</div>
+        <div class="kpi-label">Govt MBBS Seats</div>
+        <div class="kpi-subtext">Dr. YSRUHS Convenor</div>
     </div>
     """, unsafe_allow_html=True)
 with kcol4:
     st.markdown(f"""
     <div class="kpi-card">
-        <div class="kpi-number" style="color: #F59E0B;">{seat_summary['total_bds_seats']:,}</div>
-        <div class="kpi-label">Total BDS Seats</div>
-        <div class="kpi-subtext">16 Dental Colleges</div>
+        <div class="kpi-number" style="color: #F59E0B;">{seat_summary.get('dental_colleges', 0)}</div>
+        <div class="kpi-label">Dental Colleges</div>
+        <div class="kpi-subtext">BDS — pending data load</div>
     </div>
     """, unsafe_allow_html=True)
 with kcol5:
@@ -435,16 +423,17 @@ with st.sidebar:
         minority = st.selectbox("Minority Status:", ["Non-Minority", "Muslim", "Christian", "Jain"], index=0)
 
     st.markdown("---")
-    st.markdown("### 🏛️ Verified State Quotas")
+    st.markdown("### 🏛️ Seat Matrix")
     st.info(f"""
-    • **Govt Colleges**: 19 ({seat_summary['govt_mbbs_seats']:,} Seats)
-    • **Private Colleges**: 20 ({seat_summary['pvt_mbbs_seats']:,} Seats)
-    • **Deemed / Pools**: 2 ({seat_summary['deemed_mbbs_seats']:,} Seats)
-    • **Dental BDS**: 16 ({seat_summary['total_bds_seats']:,} Seats)
+    • **Govt Colleges**: {seat_summary['govt_colleges']} ({seat_summary['govt_mbbs_seats']:,} Seats)
+    • **Private Colleges**: {seat_summary['pvt_colleges']} ({seat_summary['pvt_mbbs_seats']:,} Seats — Cat-A: {seat_summary['cat_a_seats']:,})
+    • **Deemed**: {seat_summary['deemed_colleges']} colleges (MCC route)
+    • **Status**: {seat_summary['ui_badge']}
     """)
+    st.caption("_Seat counts pending official gazette verification. See data/provenance/manifest.json._")
 
-# Execute Prediction Engine
-prediction = run_full_prediction(
+# Execute domain-layer prediction (replaces legacy run_full_prediction)
+prediction = run_prediction_safe(
     neet_rank=neet_rank,
     neet_score=neet_score,
     category=category,
@@ -454,6 +443,12 @@ prediction = run_full_prediction(
     minority=minority,
     df_merit=df_merit
 )
+
+# Surface validation errors to UI and stop
+if prediction.get("validation_error"):
+    st.error(f"⚠️ **Input Validation Error**: {prediction['validation_error']}")
+    st.info("Prediction is blocked on invalid input. Correct the values in the sidebar and retry.")
+    st.stop()
 
 standing = prediction["standing"]
 
@@ -493,7 +488,7 @@ with tab_plan:
             </div>
             <div class="profile-row">
                 <span class="profile-label">Gender</span>
-                <span class="profile-value">{standing['gender']} {('<span class="pill-green">33.3% Quota</span>' if standing['gender']=='Female' else '')}</span>
+                <span class="profile-value">{standing['gender']} {('<span class="pill-green">Women Quota (% pending verification)</span>' if standing['gender']=='Female' else '')}</span>
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -535,11 +530,11 @@ with tab_plan:
             </div>
             <div class="profile-row">
                 <span class="profile-label">Statutory Share</span>
-                <span class="profile-value">{RESERVATION_PERCENTAGES.get(standing['category'], 50)}% State Quota</span>
+                <span class="profile-value">Category: {standing['category']} (% pending official notification)</span>
             </div>
             <div class="profile-row">
                 <span class="profile-label">Presidential Local Area</span>
-                <span class="profile-value"><span class="pill-green">{standing['area']} (85% Local)</span></span>
+                <span class="profile-value"><span class="pill-green">{standing['area']} Local Area (% per Presidential Order — pending verification)</span></span>
             </div>
             <div class="profile-row">
                 <span class="profile-label">EWS / Minority Status</span>
@@ -654,7 +649,7 @@ with tab_verdict:
         else:
             st.metric("NEET Exam Score", f"{standing['neet_score']}/720", f"AIR #{standing['neet_rank']:,}")
     with vm5:
-        st.metric("Confirmed Govt Seats", f"{prediction['confirmed_govt_count']} Colleges", "High Chance")
+        st.metric("Eligible Govt Colleges", f"{prediction['confirmed_govt_count']} Colleges", "Structural eligibility only")
 
     st.markdown("<br>", unsafe_allow_html=True)
 
@@ -669,26 +664,34 @@ with tab_verdict:
 
     with rcol2:
         st.markdown("### 📋 Choice-Filling Strategic Guidance")
+        # Honest guidance — no 'Guaranteed' claims
+        _rule_status = prediction.get("rule_status", {})
+        st.info(
+            f"📊 **Data Status:** {prediction.get('source_badge', 'Pending verification')}  \n"
+            f"📋 **Rule Status:** {_rule_status.get('ui_message', 'Rules pending official notification')}  \n"
+            f"🔬 **Probability estimates:** Shown as *'{prediction['govt_mbbs_predictions'][0]['badge'] if prediction['govt_mbbs_predictions'] else 'N/A'}'* until historical allotment data is loaded."
+        )
         if prediction["confirmed_govt_count"] > 0:
             st.success(f"""
-            **Optimal Web Options Strategy:**
-            1. Put premier institutions (**Andhra Medical College, GMC Guntur, SVMC Tirupati, KMC Kurnool**) as choices #1 to #4.
-            2. Follow with established district medical colleges in **{standing['area']} Region**.
-            3. Guaranteed admission under Convenor State Quota (**₹15,000/yr tuition fee**).
+            **Structural Eligibility Confirmed — Web Options Guidance:**
+            1. Fill all eligible government colleges in your {standing['area']} region first.
+            2. Include all other eligible government colleges as backups.
+            3. Follow with eligible private colleges (Category-A Convenor Quota).
+            4. ⚠️ Admission probability requires historical allotment data — currently showing 'Data Pending'.
             """)
         elif prediction["confirmed_pvt_a_count"] > 0:
             st.info(f"""
-            **Optimal Web Options Strategy:**
-            1. Fill all Government Medical Colleges first for upgradation sliding in Round 2.
-            2. Place Top Private Medical Colleges (**ASRAM Eluru, Narayana Nellore, NRI Guntur, GSL Rajahmundry, PES Kuppam**) in Category-A Convenor Quota.
-            3. Government Regulated Fee for Category-A is **₹16,500/year**.
+            **Structural Eligibility — Private Colleges (Cat-A):**
+            1. Fill all eligible private colleges under Category-A Convenor Quota.
+            2. Add government dental colleges as backup options.
+            3. ⚠️ Probability estimates require historical round-level allotment data to be loaded.
             """)
         else:
             st.warning(f"""
-            **Optimal Web Options Strategy:**
-            1. Apply for Government Dental Colleges (Vijayawada / Kadapa) for low-cost medical career.
-            2. Register for **Category-B (Management Quota / SFI)** counselling via Dr. YSRUHS portal (Fee: ~₹12.0L - 13.2L/year).
-            3. Consider top private dental institutes (Sibar, Vishnu, ANIDS).
+            **Limited Structural Eligibility Detected:**
+            1. Review eligibility constraints shown in the College Predictor tab.
+            2. Consider Category-B (Management Quota) via direct college application.
+            3. Consider Government Dental Colleges (BDS).
             """)
 
     st.markdown("<br>", unsafe_allow_html=True)
@@ -750,11 +753,11 @@ with tab_colleges:
         col_pool = [c for c in col_pool if c["region"] == target_reg or c["region"] == "AU/SVU"]
 
     if "Confirmed Only" in status_filter:
-        col_pool = [c for c in col_pool if c["probability_status"] == "CONFIRMED"]
+        col_pool = [c for c in col_pool if c["probability_status"] in ("VERY HIGH", "HIGH")]
     elif "High Chance" in status_filter:
-        col_pool = [c for c in col_pool if c["probability_status"] in ["CONFIRMED", "HIGH CHANCE"]]
+        col_pool = [c for c in col_pool if c["probability_status"] in ("VERY HIGH", "HIGH", "COMPETITIVE")]
     elif "Moderate" in status_filter:
-        col_pool = [c for c in col_pool if c["probability_status"] in ["CONFIRMED", "HIGH CHANCE", "MODERATE / BORDERLINE"]]
+        col_pool = [c for c in col_pool if c["eligible"]]
 
     st.markdown(f"**Found {len(col_pool)} colleges matching your criteria:**")
 
@@ -909,20 +912,24 @@ with tab_analytics:
         st.plotly_chart(create_area_distribution_chart(df_merit), use_container_width=True)
 
     st.markdown("### 📊 AP Statutory Category Quota Breakdown")
-    res_rows = []
-    total_state_cat_a = seat_summary["govt_mbbs_seats"] + seat_summary["pvt_cat_a_seats"]
-    for cat, pct in RESERVATION_PERCENTAGES.items():
-        seats_approx = int(round(total_state_cat_a * (pct / 100.0)))
-        cand_count = int((df_merit["Category"] == cat).sum())
-        ratio = round(cand_count / max(1, seats_approx), 2)
-        res_rows.append({
-            "Category / Sub-Caste": cat,
-            "Statutory Share (%)": f"{pct}%",
-            "Allocated State Cat-A Seats (Approx)": seats_approx,
-            "Total Applicants in AP List": cand_count,
-            "Competition Ratio (Applicants/Seat)": f"{ratio} : 1"
-        })
-    st.dataframe(pd.DataFrame(res_rows), use_container_width=True, hide_index=True)
+    # Reservation percentages are pending official gazette verification.
+    # Until source AP-YSRUHS-2026-27-RESERVATION-RULES-001 is verified,
+    # we show the applicant distribution from the actual merit list only.
+    _cat_col = next((c for c in df_merit.columns if c.lower() in ('category', 'caste', 'cat')), None)
+    if _cat_col:
+        _cat_counts = df_merit[_cat_col].value_counts().reset_index()
+        _cat_counts.columns = ['Category / Sub-Caste', 'Applicants in AP Merit List']
+        _cat_counts['Reservation %'] = '⚠️ Pending official notification'
+        _cat_counts['Allocated Seats (Approx)'] = '⚠️ Pending reservation rule verification'
+        _cat_counts['Competition Ratio'] = '⚠️ Cannot compute without verified seat allocation'
+        st.dataframe(_cat_counts, use_container_width=True, hide_index=True)
+        st.caption(
+            "⚠️ Reservation percentages are not displayed because the official gazette notification "
+            "(source: AP-YSRUHS-2026-27-RESERVATION-RULES-001) has not yet been verified. "
+            "Update `data/provenance/manifest.json` with the official URL and SHA-256 to enable this table."
+        )
+    else:
+        st.info("Category column not found in merit list data. Check data_loader.py column mapping.")
 
 
 # ==================== TAB 6: DOWNLOAD DOSSIER ====================
