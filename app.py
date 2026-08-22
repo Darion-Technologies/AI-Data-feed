@@ -394,9 +394,9 @@ if "extracted_doc" in st.session_state:
         st.markdown(f"### 💬 Chat with your PDF (Powered by: `{selected_provider_label}`)")
         st.markdown("Ask analytical questions, calculate metrics, or plot visual charts executed directly against the in-memory dataset.")
 
-        # Quick Suggested Prompts
+        # Quick Suggested Prompts & Clear Chat
         st.markdown("**Suggested Quick Queries:**")
-        q_col1, q_col2, q_col3, q_col4 = st.columns(4)
+        q_col1, q_col2, q_col3, q_col4, q_col5 = st.columns([2, 2, 2, 2, 1.2])
         preset_prompt = None
         with q_col1:
             if st.button("📊 Plot Revenue Breakdown", use_container_width=True):
@@ -410,12 +410,31 @@ if "extracted_doc" in st.session_state:
         with q_col4:
             if st.button("📋 Summarize Document", use_container_width=True):
                 preset_prompt = "Summarize the primary financial and inventory findings in this document"
+        with q_col5:
+            if st.button("🗑️ Reset Chat", use_container_width=True):
+                st.session_state["chat_messages"] = [
+                    {
+                        "role": "assistant",
+                        "content": f"👋 Chat reset. Connected to **{selected_provider_label}**. How can I help you with `{extracted_doc.file_name}`?",
+                        "code": None,
+                        "chart_df": None
+                    }
+                ]
+                st.rerun()
 
         st.markdown("---")
 
-        if "chat_messages" not in st.session_state:
-            st.session_state["chat_messages"] = []
+        if "chat_messages" not in st.session_state or not st.session_state["chat_messages"]:
+            st.session_state["chat_messages"] = [
+                {
+                    "role": "assistant",
+                    "content": f"👋 Hello! Connected to **{selected_provider_label}**. Ask me any question, calculation, or chart command for `{extracted_doc.file_name}`.",
+                    "code": None,
+                    "chart_df": None
+                }
+            ]
 
+        # Display Message History
         for msg in st.session_state["chat_messages"]:
             with st.chat_message(msg["role"]):
                 st.markdown(msg["content"])
@@ -426,46 +445,39 @@ if "extracted_doc" in st.session_state:
                     st.markdown("**📊 Generated Interactive Chart:**")
                     st.bar_chart(msg["chart_df"])
 
-        user_input = st.chat_input("Ask a question or analysis command (e.g. 'Calculate total stock valuation', 'Plot revenue')...")
+        user_input = st.chat_input("Ask a question or analysis command (e.g. 'Calculate total revenue', 'Plot margin')...")
         effective_query = preset_prompt or user_input
 
         if effective_query:
+            # Append user message
             st.session_state["chat_messages"].append({"role": "user", "content": effective_query})
-            with st.chat_message("user"):
-                st.markdown(effective_query)
 
             chat_engine = st.session_state.get("chat_engine")
             if not chat_engine:
                 chat_engine = AIChatEngine(extracted_doc, st.session_state.get("rag_chunks", []))
                 st.session_state["chat_engine"] = chat_engine
 
-            with st.chat_message("assistant"):
-                with st.spinner(f"Analyzing dataset with {selected_provider_label}..."):
-                    ai_response = chat_engine.answer_query(
-                        user_query=effective_query,
-                        api_key=st.session_state.get("api_key"),
-                        provider=st.session_state.get("active_provider", "offline"),
-                        model_name=st.session_state.get("model_name"),
-                        custom_endpoint=st.session_state.get("custom_endpoint")
-                    )
-                    st.markdown(ai_response["answer"])
+            with st.spinner(f"Analyzing dataset with {selected_provider_label}..."):
+                ai_response = chat_engine.answer_query(
+                    user_query=effective_query,
+                    api_key=st.session_state.get("api_key"),
+                    provider=st.session_state.get("active_provider", "offline"),
+                    model_name=st.session_state.get("model_name"),
+                    custom_endpoint=st.session_state.get("custom_endpoint")
+                )
 
-                    chart_to_render = None
-                    if ai_response.get("code"):
-                        with st.expander("🐍 Executed Python/Pandas Code"):
-                            st.code(ai_response["code"], language="python")
+                chart_to_render = None
+                if ai_response.get("code_result") and ai_response["code_result"].get("chart_df") is not None:
+                    chart_to_render = ai_response["code_result"]["chart_df"]
 
-                    if ai_response.get("code_result") and ai_response["code_result"].get("chart_df") is not None:
-                        chart_to_render = ai_response["code_result"]["chart_df"]
-                        st.markdown("**📊 Generated Interactive Chart:**")
-                        st.bar_chart(chart_to_render)
+                st.session_state["chat_messages"].append({
+                    "role": "assistant",
+                    "content": ai_response["answer"],
+                    "code": ai_response.get("code"),
+                    "chart_df": chart_to_render
+                })
 
-                    st.session_state["chat_messages"].append({
-                        "role": "assistant",
-                        "content": ai_response["answer"],
-                        "code": ai_response.get("code"),
-                        "chart_df": chart_to_render
-                    })
+            st.rerun()
 
     # --- TAB 2: EXTRACTED TABLES ---
     with tab_tables:

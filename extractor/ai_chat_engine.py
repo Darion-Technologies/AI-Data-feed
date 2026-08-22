@@ -362,30 +362,65 @@ Guidelines:
         }
 
     def _offline_answer_query(self, user_query: str) -> Dict[str, Any]:
-        """Offline deterministic analytics & RAG agent."""
+        """Offline deterministic analytics & RAG agent with comprehensive query matching."""
         query_lower = user_query.lower().strip()
 
-        # Key-Value match
+        # 1. Key-Value match
+        matched_kvs = []
         for k, v in self.kv_dict.items():
             if k.lower() in query_lower:
-                return {
-                    "answer": f"**{k}**: `{v}`\n\n*(Extracted directly from document attributes)*",
-                    "code": None,
-                    "code_result": None,
-                    "sources": [f"Key-Value Attribute: {k}"]
-                }
+                matched_kvs.append(f"- **{k}**: `{v}`")
+        if matched_kvs:
+            return {
+                "answer": "### 🏷️ Extracted Attributes:\n" + "\n".join(matched_kvs) + "\n\n*(Extracted directly from document attributes)*",
+                "code": None,
+                "code_result": None,
+                "sources": ["Document Key-Values"]
+            }
 
-        # Calculation / Table analytics match
-        is_calculation = any(w in query_lower for w in ["calculate", "sum", "total", "average", "mean", "highest", "lowest", "max", "min", "count", "plot", "chart", "trend", "compare"])
+        # 2. Calculation / Table analytics match
+        is_calculation = any(w in query_lower for w in ["calculate", "sum", "total", "average", "mean", "highest", "lowest", "max", "min", "count", "plot", "chart", "trend", "compare", "breakdown", "statistic"])
         if is_calculation and self.tables_dict:
             return self._handle_analytical_query(user_query)
 
-        # RAG match
+        # 3. Summary / Overview match
+        if any(w in query_lower for w in ["summarize", "summary", "overview", "about", "describe", "explain", "findings", "report"]):
+            tables_summary = []
+            for tbl_id, df in self.tables_dict.items():
+                tables_summary.append(f"  - **`{tbl_id}`**: {len(df)} records across columns: `{', '.join(df.columns)}`")
+            
+            kv_list = [f"  - **{k}**: `{v}`" for k, v in list(self.kv_dict.items())[:8]]
+            
+            summary_markdown = f"""### 📋 Executive Summary of `{self.doc.file_name}`
+
+**Document Statistics:**
+- **Total Pages**: {self.doc.num_pages}
+- **Extracted Tables**: {len(self.tables_dict)}
+- **Key Attributes Identified**: {len(self.kv_dict)}
+
+**Key Document Attributes:**
+{chr(10).join(kv_list) if kv_list else '  - *(No top-level attributes outside tables)*'}
+
+**Extracted Tables:**
+{chr(10).join(tables_summary) if tables_summary else '  - *(No structured tables)*'}
+
+---
+💡 *Tip: Ask me to calculate statistics on any table (e.g. 'Calculate total revenue') or 'Plot revenue breakdown'!*
+"""
+            return {
+                "answer": summary_markdown,
+                "code": None,
+                "code_result": None,
+                "sources": [f"Document Overview ({self.doc.file_name})"]
+            }
+
+        # 4. RAG Semantic Search
         relevant_chunks = self.search_rag(user_query, top_k=3)
-        sources_list = [f"Page {c['page_number']} ({c['chunk_type']})" for c in relevant_chunks]
-        rag_context_blocks = [c["content"] for c in relevant_chunks]
+        sources_list = [f"Page {c.get('page_number', 1)} ({c.get('chunk_type', 'TEXT')})" for c in relevant_chunks]
+        rag_context_blocks = [c.get("content", "") for c in relevant_chunks if c.get("content")]
         combined_context = "\n\n---\n\n".join(rag_context_blocks)
-        response_text = f"### Findings for: *\"{user_query}\"*\n\n{combined_context}"
+        
+        response_text = f"### 🔍 Document Context for *\"{user_query}\"*\n\n{combined_context}"
 
         return {
             "answer": response_text,
@@ -414,56 +449,55 @@ Guidelines:
             numeric_cols = []
             category_col = df.columns[0]
             for c in df.columns[1:]:
-                clean_vals = df[c].astype(str).str.replace(r"[$,M% ]", "", regex=True)
-                try:
-                    pd.to_numeric(clean_vals)
+                clean_vals = pd.to_numeric(df[c].astype(str).str.replace(r"[$,M% ]", "", regex=True), errors="coerce")
+                if clean_vals.notna().sum() > 0:
                     numeric_cols.append(c)
-                except Exception:
-                    pass
 
             if numeric_cols:
                 chart_target = numeric_cols[0]
                 generated_code = f"""# Real-time Chart Data Preparation on {target_table_id}
 chart_df = {target_table_id}.copy()
-chart_df['{chart_target}_Numeric'] = chart_df['{chart_target}'].astype(str).str.replace(r'[$,M% ]', '', regex=True).astype(float)
-chart_df = chart_df[['{category_col}', '{chart_target}_Numeric']].set_index('{category_col}')
+chart_df['{chart_target}_Numeric'] = pd.to_numeric(chart_df['{chart_target}'].astype(str).str.replace(r'[$,M% ]', '', regex=True), errors='coerce')
+chart_df = chart_df[['{category_col}', '{chart_target}_Numeric']].dropna().set_index('{category_col}')
 chart_type = 'bar'
 result = f"Prepared chart for {chart_target} across {category_col}"
 """
-                explanation = f"Generated interactive chart data for **{chart_target}** across **{category_col}** using `{target_table_id}`."
+                explanation = f"Generated interactive chart for **{chart_target}** by **{category_col}** from table `{target_table_id}`."
             else:
-                generated_code = f"result = {target_table_id}.head()\nchart_df = None"
+                generated_code = f"result = {target_table_id}.copy()\nchart_df = None"
                 explanation = f"Retrieved table `{target_table_id}` records."
         else:
             generated_code = f"""# Live Statistical Summary on {target_table_id}
 df = {target_table_id}.copy()
 summary = {{}}
 for col in df.columns:
-    try:
-        clean_s = df[col].astype(str).str.replace(r'[$,M% ]', '', regex=True).astype(float)
-        summary[col + ' (Total)'] = round(clean_s.sum(), 2)
-        summary[col + ' (Mean)'] = round(clean_s.mean(), 2)
-    except Exception:
-        pass
+    clean_s = pd.to_numeric(df[col].astype(str).str.replace(r'[$,M% ]', '', regex=True), errors='coerce')
+    if clean_s.notna().sum() > 0:
+        summary[col + ' (Total Sum)'] = f"{{clean_s.sum():,.2f}}"
+        summary[col + ' (Mean Average)'] = f"{{clean_s.mean():,.2f}}"
+        summary[col + ' (Max)'] = f"{{clean_s.max():,.2f}}"
+        summary[col + ' (Min)'] = f"{{clean_s.min():,.2f}}"
 
-result = summary
+result = summary if summary else "No numeric columns found to calculate."
 """
             explanation = f"Calculated real-time statistical aggregations on table `{target_table_id}`."
 
         exec_output = self.execute_python_code(generated_code)
         answer_markdown = f"{explanation}\n\n"
         if exec_output["success"]:
-            if exec_output["result"]:
+            if exec_output["result"] is not None:
                 if isinstance(exec_output["result"], dict):
                     answer_markdown += "#### Computed Aggregations:\n"
                     for k, v in exec_output["result"].items():
                         answer_markdown += f"- **{k}**: `{v}`\n"
+                elif isinstance(exec_output["result"], pd.DataFrame):
+                    answer_markdown += "```\n" + exec_output["result"].to_string() + "\n```\n"
                 else:
                     answer_markdown += f"**Result**: `{exec_output['result']}`\n"
             if exec_output["stdout"]:
-                answer_markdown += f"\n**Output Console:**\n```\n{exec_output['stdout']}\n```"
+                answer_markdown += f"\n**Console Output:**\n```\n{exec_output['stdout']}\n```"
         else:
-            answer_markdown += f"⚠️ *Execution note: {exec_output['error']}*\n"
+            answer_markdown += f"⚠️ *Execution error: {exec_output['error']}*\n"
 
         return {
             "answer": answer_markdown,
