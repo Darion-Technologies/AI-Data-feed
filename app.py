@@ -1,4 +1,4 @@
-"""Universal Lossless PDF to Excel/CSV and AI-Ready Dataset Studio with Real-time Processing & Logs."""
+"""Universal Lossless PDF to Excel/CSV and AI-Ready Dataset Studio with Real-time Processing, Logs, and Executable AI Chat."""
 
 import os
 import io
@@ -11,6 +11,7 @@ import pandas as pd
 import streamlit as st
 
 from extractor.pdf_parser import PDFParser
+from extractor.ai_chat_engine import AIChatEngine
 from converters.tabular_exporter import TabularExporter
 from converters.ai_dataset_builder import AIDatasetBuilder
 from create_sample_pdf import generate_test_pdf
@@ -23,7 +24,7 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-# Custom Styling for Modern Design & Live Terminal
+# Custom Styling
 st.markdown("""
 <style>
     .main-header {
@@ -86,6 +87,16 @@ st.markdown("""
         margin-bottom: 0.5rem;
         border-radius: 0 8px 8px 0;
     }
+    .chip-btn {
+        display: inline-block;
+        background-color: #EFF6FF;
+        color: #1D4ED8;
+        border: 1px solid #BFDBFE;
+        border-radius: 20px;
+        padding: 4px 12px;
+        font-size: 0.82rem;
+        margin: 2px;
+    }
 </style>
 """, unsafe_allow_html=True)
 
@@ -111,7 +122,7 @@ def create_download_zip(doc, excel_path, output_dir) -> io.BytesIO:
 # ---------------- SIDEBAR CONTROLS ----------------
 with st.sidebar:
     st.markdown("### ⚡ Studio Controls")
-    st.markdown("Upload any PDF document to extract **100% of data** into tabular formats and AI-ready datasets with live logs.")
+    st.markdown("Upload any PDF document to extract **100% of data** into tabular formats and chat with live datasets.")
 
     uploaded_files = st.file_uploader(
         "Upload PDF Document(s)",
@@ -132,7 +143,7 @@ with st.sidebar:
 
 # ---------------- MAIN HEADER ----------------
 st.markdown('<div class="main-header">Universal PDF to Tabular & AI Dataset Studio</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">Real-time Lossless Extraction • Multi-sheet Excel • Clean CSV • Parquet • RAG & Fine-Tuning Datasets</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-header">Real-time Lossless Extraction • Executable AI Data Chat • Multi-sheet Excel • RAG Datasets</div>', unsafe_allow_html=True)
 
 # Handle Sample PDF generation
 if sample_btn:
@@ -176,8 +187,6 @@ if st.session_state.get("trigger_process", False) and "active_pdf_path" in st.se
 
     def update_ui_log(progress_val: float, message: str):
         now_str = datetime.datetime.now().strftime("%H:%M:%S")
-        
-        # Color coding for terminal
         if "table" in message.lower() or "detected" in message.lower():
             formatted_entry = f"<div class='log-entry'><span class='log-time'>[{now_str}]</span> <span class='log-table'>📊 {message}</span></div>"
         elif "complete" in message.lower() or "success" in message.lower() or "verified" in message.lower():
@@ -186,11 +195,10 @@ if st.session_state.get("trigger_process", False) and "active_pdf_path" in st.se
             formatted_entry = f"<div class='log-entry'><span class='log-time'>[{now_str}]</span> <span class='log-info'>ℹ️ {message}</span></div>"
 
         live_logs.append(formatted_entry)
-        # Render terminal box in status
         terminal_html = f"<div class='terminal-box'>{''.join(live_logs)}</div>"
         log_container.markdown(terminal_html, unsafe_allow_html=True)
         progress_bar.progress(min(max(progress_val, 0.0), 1.0), text=message)
-        time.sleep(0.05)  # Slight yield for visual streaming
+        time.sleep(0.04)
 
     # 1. Parse Document
     out_base = os.path.abspath("./ui_output")
@@ -216,14 +224,29 @@ if st.session_state.get("trigger_process", False) and "active_pdf_path" in st.se
     ai_builder = AIDatasetBuilder()
     ai_files = ai_builder.build_all(extracted_doc, os.path.join(doc_out_dir, "ai_dataset"), progress_callback=update_ui_log)
 
+    rag_chunks = ai_builder.build_rag_chunks(extracted_doc)
+
     update_ui_log(1.0, f"Conversion complete! 100% data captured: {len(extracted_doc.tables)} tables, {len(extracted_doc.key_values)} entities.")
     status_box.update(label=f"🎉 Processing Complete for '{file_name}'!", state="complete", expanded=False)
+
+    # Initialize AI Chat Engine
+    chat_engine = AIChatEngine(extracted_doc, rag_chunks)
 
     # Persist in session state
     st.session_state["extracted_doc"] = extracted_doc
     st.session_state["excel_path"] = excel_path
     st.session_state["doc_out_dir"] = doc_out_dir
     st.session_state["conversion_logs"] = live_logs
+    st.session_state["rag_chunks"] = rag_chunks
+    st.session_state["chat_engine"] = chat_engine
+    st.session_state["chat_messages"] = [
+        {
+            "role": "assistant",
+            "content": f"👋 Hello! I have indexed all **{extracted_doc.num_pages} pages**, **{len(extracted_doc.tables)} tables**, and **{len(extracted_doc.key_values)} attributes** from `{file_name}` in real time. Ask me questions, request statistical summaries, or ask me to plot interactive charts!",
+            "code": None,
+            "chart_df": None
+        }
+    ]
     st.session_state["trigger_process"] = False
 
 # Display Results if available
@@ -250,7 +273,8 @@ if "extracted_doc" in st.session_state:
     st.markdown("<br>", unsafe_allow_html=True)
 
     # ---------------- INTERACTIVE TABS ----------------
-    tab_tables, tab_ai, tab_kvs, tab_text, tab_logs, tab_download = st.tabs([
+    tab_chat, tab_tables, tab_ai, tab_kvs, tab_text, tab_logs, tab_download = st.tabs([
+        "💬 AI Data Chat & Code Runner",
         "📊 Extracted Tables",
         "🤖 AI & RAG Datasets",
         "🔑 Key-Values & Entities",
@@ -259,7 +283,85 @@ if "extracted_doc" in st.session_state:
         "📥 Download Center"
     ])
 
-    # --- TAB 1: EXTRACTED TABLES ---
+    # --- TAB 1: AI DATA CHAT & CODE RUNNER ---
+    with tab_chat:
+        st.markdown("### 💬 Chat with your PDF & Real-time Code Execution")
+        st.markdown("Ask analytical questions, calculate metrics, or plot visual charts executed directly against the in-memory dataset.")
+
+        # Quick Suggested Prompts
+        st.markdown("**Suggested Quick Queries:**")
+        q_col1, q_col2, q_col3, q_col4 = st.columns(4)
+        preset_prompt = None
+        with q_col1:
+            if st.button("📊 Plot Revenue Breakdown", use_container_width=True):
+                preset_prompt = "Plot revenue breakdown chart across quarters"
+        with q_col2:
+            if st.button("💰 Calculate Financial Totals", use_container_width=True):
+                preset_prompt = "Calculate the total revenue and mean margin statistics"
+        with q_col3:
+            if st.button("🏷️ Show Key Attributes", use_container_width=True):
+                preset_prompt = "What is the report ID, auditor, and total assets?"
+        with q_col4:
+            if st.button("📋 Summarize Document", use_container_width=True):
+                preset_prompt = "Summarize the primary financial and inventory findings in this document"
+
+        st.markdown("---")
+
+        # Initialize chat message list if needed
+        if "chat_messages" not in st.session_state:
+            st.session_state["chat_messages"] = []
+
+        # Display Chat History
+        for msg in st.session_state["chat_messages"]:
+            with st.chat_message(msg["role"]):
+                st.markdown(msg["content"])
+                if msg.get("code"):
+                    with st.expander("🐍 Executed Python/Pandas Code"):
+                        st.code(msg["code"], language="python")
+                if msg.get("chart_df") is not None:
+                    st.markdown("**📊 Generated Interactive Chart:**")
+                    st.bar_chart(msg["chart_df"])
+
+        # Chat Input
+        user_input = st.chat_input("Ask a question or analysis command (e.g. 'Calculate total stock valuation', 'Plot revenue')...")
+        effective_query = preset_prompt or user_input
+
+        if effective_query:
+            # Append User Message
+            st.session_state["chat_messages"].append({"role": "user", "content": effective_query})
+            with st.chat_message("user"):
+                st.markdown(effective_query)
+
+            # Generate and execute AI response
+            chat_engine = st.session_state.get("chat_engine")
+            if not chat_engine:
+                chat_engine = AIChatEngine(extracted_doc, st.session_state.get("rag_chunks", []))
+                st.session_state["chat_engine"] = chat_engine
+
+            with st.chat_message("assistant"):
+                with st.spinner("Analyzing dataset & executing real-time query..."):
+                    ai_response = chat_engine.answer_query(effective_query)
+                    st.markdown(ai_response["answer"])
+
+                    chart_to_render = None
+                    if ai_response.get("code"):
+                        with st.expander("🐍 Executed Python/Pandas Code"):
+                            st.code(ai_response["code"], language="python")
+
+                    if ai_response.get("code_result") and ai_response["code_result"].get("chart_df") is not None:
+                        chart_to_render = ai_response["code_result"]["chart_df"]
+                        st.markdown("**📊 Generated Interactive Chart:**")
+                        st.bar_chart(chart_to_render)
+
+                    # Save assistant message to history
+                    st.session_state["chat_messages"].append({
+                        "role": "assistant",
+                        "content": ai_response["answer"],
+                        "code": ai_response.get("code"),
+                        "chart_df": chart_to_render
+                    })
+
+    # --- TAB 2: EXTRACTED TABLES ---
     with tab_tables:
         if extracted_doc.tables:
             table_options = [
@@ -307,7 +409,7 @@ if "extracted_doc" in st.session_state:
         else:
             st.info("No explicit tables found. All textual content has been captured in Document Hierarchy.")
 
-    # --- TAB 2: AI & RAG DATASETS ---
+    # --- TAB 3: AI & RAG DATASETS ---
     with tab_ai:
         ai_subtab_rag, ai_subtab_instruct, ai_subtab_kg, ai_subtab_schema = st.tabs([
             "🔍 RAG Semantic Chunks",
@@ -346,7 +448,7 @@ if "extracted_doc" in st.session_state:
             schema_data = ai_builder.build_tabular_ai_summary(extracted_doc)
             st.json(schema_data)
 
-    # --- TAB 3: KEY-VALUES & ENTITIES ---
+    # --- TAB 4: KEY-VALUES & ENTITIES ---
     with tab_kvs:
         if extracted_doc.key_values:
             st.markdown(f"**Discovered {len(extracted_doc.key_values)} Key-Value Entities:**")
@@ -363,7 +465,7 @@ if "extracted_doc" in st.session_state:
         else:
             st.info("No standard key-value patterns detected outside tables.")
 
-    # --- TAB 4: DOCUMENT HIERARCHY & TEXT ---
+    # --- TAB 5: DOCUMENT HIERARCHY & TEXT ---
     with tab_text:
         all_blocks = []
         for p in extracted_doc.pages:
@@ -380,7 +482,7 @@ if "extracted_doc" in st.session_state:
             st.text(b.text)
             st.markdown("---")
 
-    # --- TAB 5: LIVE CONSOLE LOGS ---
+    # --- TAB 6: LIVE CONSOLE LOGS ---
     with tab_logs:
         st.markdown("### 📟 Live Execution Console Logs")
         if "conversion_logs" in st.session_state:
@@ -389,7 +491,7 @@ if "extracted_doc" in st.session_state:
         else:
             st.info("No logs recorded yet. Process a PDF to view console logs.")
 
-    # --- TAB 6: DOWNLOAD CENTER ---
+    # --- TAB 7: DOWNLOAD CENTER ---
     with tab_download:
         st.markdown("### 📥 Download All Generated Datasets")
         st.markdown("Download individual files or the full bundled package containing Excel, CSVs, Parquet, and AI datasets.")
@@ -425,9 +527,10 @@ elif not st.session_state.get("trigger_process", False):
     st.info("👈 Upload a PDF file from the sidebar or click **'📄 Load Sample Financial PDF'** to begin.")
     
     st.markdown("""
-    ### 🌟 Real-time Lossless Processing Features:
-    1. **Streaming Visual Feedback**: Watch every page, table grid, and OCR process live with time-stamped terminal logs.
-    2. **Lossless Dual Ingestion**: Employs `pdfplumber` + `PyMuPDF` with `pytesseract` OCR to read all tables, text hierarchies, and metadata without dropping content.
-    3. **Structured Tabular Outputs**: Exports every table to **Excel (.xlsx)** with auto-adjusted styling, individual **CSVs**, and columnar **Parquet** files.
-    4. **AI-Ready Formats**: Builds atomic **RAG chunks** formatted with GitHub-flavored Markdown tables and generates **LLM instruction-tuning QA pairs** (Alpaca + OpenAI ChatML).
+    ### 🌟 Real-time Lossless Processing & Executable AI Chat:
+    1. **Interactive AI Data Chat**: Ask questions, calculate metrics, and plot real-time charts executed directly on the in-memory dataset.
+    2. **Streaming Visual Feedback**: Watch every page, table grid, and OCR process live with time-stamped terminal logs.
+    3. **Lossless Dual Ingestion**: Employs `pdfplumber` + `PyMuPDF` with `pytesseract` OCR to read all tables, text hierarchies, and metadata without dropping content.
+    4. **Structured Tabular Outputs**: Exports every table to **Excel (.xlsx)** with auto-adjusted styling, individual **CSVs**, and columnar **Parquet** files.
+    5. **AI-Ready Formats**: Builds atomic **RAG chunks** formatted with GitHub-flavored Markdown tables and generates **LLM instruction-tuning QA pairs** (Alpaca + OpenAI ChatML).
     """)

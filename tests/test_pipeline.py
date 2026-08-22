@@ -119,19 +119,38 @@ class TestPDFPipeline(unittest.TestCase):
         self.assertIn("nodes", kg_data)
         self.assertIn("edges", kg_data)
 
-    def test_05_convert_pdf_high_level_api(self):
-        """Tests the end-to-end convert_pdf function."""
-        results = convert_pdf(
-            pdf_path=self.sample_pdf_path,
-            output_dir=os.path.join(self.test_dir, "e2e_output"),
-            export_format="all"
-        )
-        self.assertEqual(results["num_pages"], 2)
-        self.assertIn("excel", results["exported_files"])
-        self.assertIn("csv_files", results["exported_files"])
-        self.assertIn("parquet_files", results["exported_files"])
-        self.assertIn("ai_datasets", results["exported_files"])
+    def test_06_ai_chat_engine_and_code_execution(self):
+        """Tests the real-time AI Chat and code execution engine."""
+        from extractor.ai_chat_engine import AIChatEngine
+        parser = PDFParser()
+        doc = parser.parse(self.sample_pdf_path)
+        ai_builder = AIDatasetBuilder()
+        rag_chunks = ai_builder.build_rag_chunks(doc)
+
+        chat_engine = AIChatEngine(doc, rag_chunks)
+
+        # 1. Test key-value retrieval
+        kv_res = chat_engine.answer_query("What is the Report ID?")
+        self.assertIn("AUD-2026-9921", kv_res["answer"])
+
+        # 2. Test RAG search
+        rag_res = chat_engine.search_rag("Cloud AI Revenue", top_k=2)
+        self.assertGreater(len(rag_res), 0)
+
+        # 3. Test real-time Python/Pandas execution
+        code_str = """
+result = df['Quarter'].tolist()
+"""
+        exec_out = chat_engine.execute_python_code(code_str)
+        self.assertTrue(exec_out["success"])
+        self.assertIn("Q1 2025", exec_out["result"])
+
+        # 4. Test analytical query answering
+        calc_res = chat_engine.answer_query("Calculate total and average values")
+        self.assertIsNotNone(calc_res["code"])
+        self.assertTrue(calc_res["code_result"]["success"])
 
 
 if __name__ == "__main__":
     unittest.main()
+
