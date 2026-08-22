@@ -1,0 +1,17 @@
+[Unit]
+Description=PDF to Tabular and AI Dataset Converter Studio Service
+After=network.target
+
+[Service]
+Type=simple
+User=pavan
+WorkingDirectory=/home/pavan/Downloads/ai data feed
+ExecStart=/home/pavan/Downloads/ai data feed/.venv/bin/streamlit run app.py --server.headless=true --server.address=0.0.0.0 --server.port=8501
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

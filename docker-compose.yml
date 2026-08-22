@@ -1,0 +1,16 @@
+version: '3.8'
+
+services:
+  pdf-ai-studio:
+    build: .
+    container_name: pdf_ai_converter_studio
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    volumes:
+      - ./ui_output:/app/ui_output
+      - ./sample_output:/app/sample_output
+    environment:
+      - STREAMLIT_SERVER_HEADLESS=true
+      - STREAMLIT_SERVER_PORT=8501
+      - STREAMLIT_SERVER_ADDRESS=0.0.0.0

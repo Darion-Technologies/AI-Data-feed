@@ -1,0 +1,31 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Output directories & test results
+test_output/
+sample_output/
+ui_output/
+
+# Logs & temp files
+*.log
+.coverage
+.pytest_cache/
+
+# Streamlit secrets / run files
+.streamlit/secrets.toml
+
+# Environment variables
+.env
+.env.*
+
+# OS generated files
+.DS_Store
+Thumbs.db
