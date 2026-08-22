@@ -1,6 +1,6 @@
 """AP NEET UG MBBS & BDS Seat Predictor & Counselling Analytics Web Application.
 
-Standalone application powered by:
+Standalone ultra-premium application powered by:
 - 14,310 verified candidates from the official Dr. NTR UHS / YSRUHS Merit List.
 - Official NMC Seat Matrix: Exactly 7,465 MBBS Seats (803 AIQ + 6,662 State Quota) across 19 Govt (3,415 seats), 20 Private (3,800 seats), 2 Deemed/Balance pools (250 seats) + 16 Dental Colleges (1,440 BDS seats).
 - Andhra Pradesh Statutory Reservation Architecture.
@@ -63,88 +63,243 @@ except ImportError:
 
 # Page Setup
 st.set_page_config(
-    page_title="AP NEET UG MBBS & BDS Seat Predictor 2026-27",
+    page_title="AP NEET UG MBBS & BDS Seat Intelligence 2026-27",
     page_icon="🩺",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Custom Styling (Rich Dark Glassmorphism)
+# Custom Ultra-Clean CSS (Plus Jakarta Sans + Frosted Dark Glassmorphism)
 st.markdown("""
 <style>
-    .main-header {
-        font-size: 2.3rem;
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Outfit:wght@400;500;600;700;800&display=swap');
+
+    html, body, [class*="css"] {
+        font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+
+    /* Background and Layout Cleanliness */
+    .stApp {
+        background: radial-gradient(circle at 10% 20%, rgba(15, 23, 42, 0.98) 0%, rgba(11, 15, 25, 1) 90.2%);
+    }
+
+    /* Main Header Styling */
+    .header-container {
+        padding: 1.2rem 1.6rem;
+        background: linear-gradient(135deg, rgba(30, 41, 59, 0.4), rgba(15, 23, 42, 0.6));
+        backdrop-filter: blur(16px);
+        border: 1px solid rgba(148, 163, 184, 0.12);
+        border-radius: 16px;
+        margin-bottom: 1.4rem;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    }
+    .main-title {
+        font-family: 'Outfit', sans-serif;
+        font-size: 2.2rem;
         font-weight: 800;
-        background: linear-gradient(90deg, #38BDF8, #818CF8, #34D399);
+        letter-spacing: -0.02em;
+        background: linear-gradient(90deg, #38BDF8 0%, #818CF8 50%, #34D399 100%);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
-        margin-bottom: 0.2rem;
+        margin: 0;
+        display: flex;
+        align-items: center;
+        gap: 12px;
     }
-    .sub-header {
+    .sub-title {
         color: #94A3B8;
-        font-size: 1.05rem;
-        margin-bottom: 1.2rem;
+        font-size: 0.98rem;
+        margin-top: 0.3rem;
+        font-weight: 400;
     }
-    .metric-card {
-        background: linear-gradient(135deg, rgba(30, 41, 59, 0.8), rgba(15, 23, 42, 0.9));
-        border: 1px solid rgba(148, 163, 184, 0.15);
-        border-radius: 12px;
-        padding: 16px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+    .live-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: rgba(16, 185, 129, 0.15);
+        color: #34D399;
+        border: 1px solid rgba(16, 185, 129, 0.3);
+        padding: 3px 10px;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin-left: 10px;
+    }
+
+    /* KPI Cards */
+    .kpi-card {
+        background: linear-gradient(145deg, rgba(30, 41, 59, 0.6) 0%, rgba(15, 23, 42, 0.8) 100%);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(148, 163, 184, 0.12);
+        border-radius: 14px;
+        padding: 16px 14px;
         text-align: center;
+        transition: all 0.2s ease;
+        box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
     }
-    .metric-val {
-        font-size: 1.8rem;
+    .kpi-card:hover {
+        transform: translateY(-2px);
+        border-color: rgba(56, 189, 248, 0.4);
+        box-shadow: 0 6px 20px rgba(56, 189, 248, 0.15);
+    }
+    .kpi-number {
+        font-family: 'Outfit', sans-serif;
+        font-size: 1.85rem;
+        font-weight: 800;
+        color: #F8FAFC;
+        margin-bottom: 2px;
+    }
+    .kpi-label {
+        font-size: 0.78rem;
+        color: #94A3B8;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+    .kpi-subtext {
+        font-size: 0.72rem;
+        color: #64748B;
+        margin-top: 4px;
+    }
+
+    /* Verdict Alert Boxes */
+    .verdict-banner-confirmed {
+        background: linear-gradient(135deg, rgba(6, 78, 59, 0.9) 0%, rgba(4, 47, 46, 0.95) 100%);
+        border: 1px solid rgba(52, 211, 153, 0.5);
+        border-radius: 16px;
+        padding: 22px 24px;
+        margin-bottom: 1.4rem;
+        box-shadow: 0 10px 30px rgba(6, 78, 59, 0.3);
+    }
+    .verdict-banner-pvta {
+        background: linear-gradient(135deg, rgba(30, 58, 138, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%);
+        border: 1px solid rgba(96, 165, 250, 0.5);
+        border-radius: 16px;
+        padding: 22px 24px;
+        margin-bottom: 1.4rem;
+        box-shadow: 0 10px 30px rgba(30, 58, 138, 0.3);
+    }
+    .verdict-banner-bds {
+        background: linear-gradient(135deg, rgba(113, 63, 18, 0.9) 0%, rgba(26, 17, 5, 0.95) 100%);
+        border: 1px solid rgba(250, 204, 21, 0.5);
+        border-radius: 16px;
+        padding: 22px 24px;
+        margin-bottom: 1.4rem;
+        box-shadow: 0 10px 30px rgba(113, 63, 18, 0.3);
+    }
+    .verdict-banner-mgmt {
+        background: linear-gradient(135deg, rgba(124, 45, 18, 0.9) 0%, rgba(30, 10, 5, 0.95) 100%);
+        border: 1px solid rgba(251, 146, 60, 0.5);
+        border-radius: 16px;
+        padding: 22px 24px;
+        margin-bottom: 1.4rem;
+        box-shadow: 0 10px 30px rgba(124, 45, 18, 0.3);
+    }
+    .verdict-heading {
+        font-family: 'Outfit', sans-serif;
+        font-size: 1.55rem;
+        font-weight: 700;
+        color: #FFFFFF;
+        margin: 0 0 8px 0;
+    }
+    .verdict-body {
+        font-size: 1.02rem;
+        line-height: 1.6;
+        color: #E2E8F0;
+        margin: 0;
+    }
+
+    /* Candidate Profile Cards */
+    .profile-card {
+        background: linear-gradient(145deg, rgba(30, 41, 59, 0.7) 0%, rgba(15, 23, 42, 0.85) 100%);
+        border: 1px solid rgba(148, 163, 184, 0.15);
+        border-radius: 14px;
+        padding: 18px 20px;
+        height: 100%;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    }
+    .profile-card-title {
+        font-family: 'Outfit', sans-serif;
+        font-size: 1.1rem;
+        font-weight: 700;
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .profile-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 6px 0;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+        font-size: 0.92rem;
+    }
+    .profile-row:last-child {
+        border-bottom: none;
+    }
+    .profile-label {
+        color: #94A3B8;
+        font-weight: 500;
+    }
+    .profile-value {
+        color: #F8FAFC;
+        font-weight: 600;
+        text-align: right;
+    }
+
+    /* Roadmap Timeline Steps */
+    .roadmap-step {
+        background: rgba(30, 41, 59, 0.5);
+        border-left: 4px solid #38BDF8;
+        border-radius: 10px;
+        padding: 14px 18px;
+        margin-bottom: 14px;
+        border-top: 1px solid rgba(148, 163, 184, 0.08);
+        border-right: 1px solid rgba(148, 163, 184, 0.08);
+        border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+    }
+    .roadmap-step-title {
+        font-family: 'Outfit', sans-serif;
+        font-size: 1.05rem;
         font-weight: 700;
         color: #38BDF8;
+        margin: 0 0 6px 0;
     }
-    .metric-lbl {
-        font-size: 0.85rem;
+    .roadmap-step-content {
+        font-size: 0.92rem;
+        color: #CBD5E1;
+        line-height: 1.55;
+        margin: 0;
+    }
+
+    /* Pill Badges */
+    .pill-cyan { background: rgba(56, 189, 248, 0.15); color: #38BDF8; padding: 3px 9px; border-radius: 12px; font-size: 0.8rem; font-weight: 600; }
+    .pill-green { background: rgba(16, 185, 129, 0.15); color: #34D399; padding: 3px 9px; border-radius: 12px; font-size: 0.8rem; font-weight: 600; }
+    .pill-purple { background: rgba(129, 140, 248, 0.15); color: #818CF8; padding: 3px 9px; border-radius: 12px; font-size: 0.8rem; font-weight: 600; }
+    .pill-amber { background: rgba(245, 158, 11, 0.15); color: #FBBF24; padding: 3px 9px; border-radius: 12px; font-size: 0.8rem; font-weight: 600; }
+
+    /* Clean Tabs */
+    .stTabs [data-baseweb="tab-list"] {
+        gap: 8px;
+        background-color: rgba(15, 23, 42, 0.7);
+        padding: 6px;
+        border-radius: 14px;
+        border: 1px solid rgba(148, 163, 184, 0.12);
+        margin-bottom: 1.2rem;
+    }
+    .stTabs [data-baseweb="tab"] {
+        border-radius: 10px;
         color: #94A3B8;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
+        font-weight: 600;
+        font-size: 0.9rem;
+        padding: 8px 18px;
+        transition: all 0.2s ease;
     }
-    .verdict-box-green {
-        background: linear-gradient(135deg, rgba(6, 78, 59, 0.85), rgba(15, 23, 42, 0.95));
-        border: 1px solid #10B981;
-        border-radius: 14px;
-        padding: 20px;
-        margin-bottom: 20px;
-    }
-    .verdict-box-blue {
-        background: linear-gradient(135deg, rgba(30, 58, 138, 0.85), rgba(15, 23, 42, 0.95));
-        border: 1px solid #3B82F6;
-        border-radius: 14px;
-        padding: 20px;
-        margin-bottom: 20px;
-    }
-    .verdict-box-yellow {
-        background: linear-gradient(135deg, rgba(113, 63, 18, 0.85), rgba(15, 23, 42, 0.95));
-        border: 1px solid #EAB308;
-        border-radius: 14px;
-        padding: 20px;
-        margin-bottom: 20px;
-    }
-    .verdict-box-orange {
-        background: linear-gradient(135deg, rgba(124, 45, 18, 0.85), rgba(15, 23, 42, 0.95));
-        border: 1px solid #F97316;
-        border-radius: 14px;
-        padding: 20px;
-        margin-bottom: 20px;
-    }
-    .profile-card {
-        background: rgba(30, 41, 59, 0.7);
-        border: 1px solid rgba(148, 163, 184, 0.2);
-        border-radius: 12px;
-        padding: 16px;
-        margin-bottom: 12px;
-    }
-    .step-card {
-        background: linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.8));
-        border-left: 4px solid #38BDF8;
-        border-radius: 8px;
-        padding: 14px 18px;
-        margin-bottom: 12px;
+    .stTabs [aria-selected="true"] {
+        background: linear-gradient(135deg, #38BDF8 0%, #6366F1 100%) !important;
+        color: #FFFFFF !important;
+        font-weight: 700;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.3);
     }
 </style>
 """, unsafe_allow_html=True)
@@ -165,45 +320,59 @@ except Exception as e:
     st.error(f"Error loading dataset: {e}")
     st.stop()
 
-# Header Section
-st.markdown('<div class="main-header">🩺 Andhra Pradesh NEET UG MBBS & BDS Seat Predictor</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">Official Dr. YSRUHS / NTRUHS State Merit Data Engine & National Medical Commission (NMC) Seat Allocation Simulator</div>', unsafe_allow_html=True)
+# Header Container
+st.markdown(f"""
+<div class="header-container">
+    <div class="main-title">
+        <span>🩺 AP NEET UG MBBS & BDS Seat Predictor</span>
+        <span class="live-badge">🟢 2026-27 Official Data Active</span>
+    </div>
+    <div class="sub-title">
+        Official Dr. YSRUHS / NTRUHS State Merit Data Engine & National Medical Commission (NMC) Seat Allocation Simulator
+    </div>
+</div>
+""", unsafe_allow_html=True)
 
 # Top KPI Metric Cards
-col1, col2, col3, col4, col5 = st.columns(5)
-with col1:
+kcol1, kcol2, kcol3, kcol4, kcol5 = st.columns(5)
+with kcol1:
     st.markdown(f"""
-    <div class="metric-card">
-        <div class="metric-val">{seat_summary['total_mbbs_seats']:,}</div>
-        <div class="metric-lbl">Total AP MBBS Seats</div>
+    <div class="kpi-card">
+        <div class="kpi-number" style="color: #38BDF8;">{seat_summary['total_mbbs_seats']:,}</div>
+        <div class="kpi-label">Total AP MBBS Seats</div>
+        <div class="kpi-subtext">19 Govt + 20 Pvt + Deemed</div>
     </div>
     """, unsafe_allow_html=True)
-with col2:
+with kcol2:
     st.markdown(f"""
-    <div class="metric-card">
-        <div class="metric-val">{seat_summary['total_aiq_mbbs_seats']:,}</div>
-        <div class="metric-lbl">All India Quota (AIQ 15%)</div>
+    <div class="kpi-card">
+        <div class="kpi-number" style="color: #818CF8;">{seat_summary['total_aiq_mbbs_seats']:,}</div>
+        <div class="kpi-label">All India Quota (AIQ)</div>
+        <div class="kpi-subtext">15% Central MCC Pool</div>
     </div>
     """, unsafe_allow_html=True)
-with col3:
+with kcol3:
     st.markdown(f"""
-    <div class="metric-card">
-        <div class="metric-val">{seat_summary['total_state_mbbs_seats']:,}</div>
-        <div class="metric-lbl">State Quota Pool (85%)</div>
+    <div class="kpi-card">
+        <div class="kpi-number" style="color: #34D399;">{seat_summary['total_state_mbbs_seats']:,}</div>
+        <div class="kpi-label">State Quota Pool</div>
+        <div class="kpi-subtext">85% Dr. YSRUHS Counselling</div>
     </div>
     """, unsafe_allow_html=True)
-with col4:
+with kcol4:
     st.markdown(f"""
-    <div class="metric-card">
-        <div class="metric-val">{seat_summary['total_bds_seats']:,}</div>
-        <div class="metric-lbl">Total BDS Dental Seats</div>
+    <div class="kpi-card">
+        <div class="kpi-number" style="color: #F59E0B;">{seat_summary['total_bds_seats']:,}</div>
+        <div class="kpi-label">Total BDS Seats</div>
+        <div class="kpi-subtext">16 Dental Colleges</div>
     </div>
     """, unsafe_allow_html=True)
-with col5:
+with kcol5:
     st.markdown(f"""
-    <div class="metric-card">
-        <div class="metric-val">{len(df_merit):,}</div>
-        <div class="metric-lbl">Verified AP Applicants</div>
+    <div class="kpi-card">
+        <div class="kpi-number" style="color: #F43F5E;">{len(df_merit):,}</div>
+        <div class="kpi-label">Verified Applicants</div>
+        <div class="kpi-subtext">Official Provisional Merit</div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -211,9 +380,8 @@ st.markdown("<br>", unsafe_allow_html=True)
 
 # Sidebar Inputs & Navigation
 with st.sidebar:
-    st.image("https://upload.wikimedia.org/wikipedia/en/thumb/4/41/Flag_of_India.svg/200px-Flag_of_India.svg.png", width=60)
-    st.title("🎓 Candidate Profile")
-    st.markdown("Select or enter candidate details to run precise category rank & college allotment predictions.")
+    st.markdown("### 🎓 Candidate Intelligence Profile")
+    st.markdown("Lookup verified applicant or simulate custom 'What-If' scenarios:")
 
     input_mode = st.radio(
         "Input Mode:",
@@ -242,10 +410,10 @@ with st.sidebar:
                     choice = st.selectbox("Select Candidate:", list(cand_options.keys()))
                     selected_cand = results.loc[cand_options[choice]]
             else:
-                st.warning("No matching candidates found in the official list. Switch to 'Custom Simulator'.")
+                st.warning("No matching candidate found in official list. Switch to 'Custom Simulator'.")
 
     if selected_cand is not None:
-        st.success(f"Loaded: **{selected_cand['Name of the Candidate']}** (Reg: {selected_cand['Registration ID']})")
+        st.success(f"✓ **{selected_cand['Name of the Candidate']}**\n\nReg: `{selected_cand['Registration ID']}`")
         neet_rank = int(selected_cand["NEET Rank"])
         neet_score = int(selected_cand["NEET Score"])
         category = str(selected_cand["Category"])
@@ -267,14 +435,12 @@ with st.sidebar:
         minority = st.selectbox("Minority Status:", ["Non-Minority", "Muslim", "Christian", "Jain"], index=0)
 
     st.markdown("---")
-    st.markdown("### 🏛️ AP Seat Matrix")
+    st.markdown("### 🏛️ Verified State Quotas")
     st.info(f"""
     • **Govt Colleges**: 19 ({seat_summary['govt_mbbs_seats']:,} Seats)
     • **Private Colleges**: 20 ({seat_summary['pvt_mbbs_seats']:,} Seats)
-    • **Deemed / Pool**: 2 ({seat_summary['deemed_mbbs_seats']:,} Seats)
-    • **BDS Dental**: 16 ({seat_summary['total_bds_seats']:,} Seats)
-    • **AIQ Central**: {seat_summary['total_aiq_mbbs_seats']:,} Seats
-    • **State Quota**: {seat_summary['total_state_mbbs_seats']:,} Seats
+    • **Deemed / Pools**: 2 ({seat_summary['deemed_mbbs_seats']:,} Seats)
+    • **Dental BDS**: 16 ({seat_summary['total_bds_seats']:,} Seats)
     """)
 
 # Execute Prediction Engine
@@ -291,7 +457,7 @@ prediction = run_full_prediction(
 
 standing = prediction["standing"]
 
-# Main Tabs (Including the New Dedicated Profile & Strategy Plan Section)
+# Main Navigation Tabs
 tab_plan, tab_verdict, tab_colleges, tab_seat_matrix, tab_analytics, tab_export = st.tabs([
     "🎯 Candidate Profile & Action Plan",
     "📊 Admission Verdict & Standing",
@@ -303,104 +469,148 @@ tab_plan, tab_verdict, tab_colleges, tab_seat_matrix, tab_analytics, tab_export 
 
 # ==================== TAB 1: CANDIDATE PROFILE & ACTION PLAN ====================
 with tab_plan:
-    st.markdown("### 🎯 Candidate Profile & Strategic Counselling Action Plan")
-    st.markdown("Comprehensive diagnostic profile, statutory quota breakdown, competitive positioning, and step-by-step admission roadmap.")
+    st.markdown("### 🎯 Candidate Diagnostic Profile & Strategy Roadmap")
 
-    # Candidate Profile Overview Cards
+    # 3-Column Profile Cards
     pcol1, pcol2, pcol3 = st.columns(3)
     with pcol1:
         st.markdown(f"""
         <div class="profile-card">
-            <h4 style="margin:0 0 10px 0; color:#38BDF8;">👤 Candidate Identity</h4>
-            <p><b>Name:</b> {standing['matched_name']}</p>
-            <p><b>Registration ID:</b> {standing['reg_id']}</p>
-            <p><b>NEET Roll No:</b> {standing['roll_no']}</p>
-            <p><b>Gender:</b> {standing['gender']} {('(33.3% Women Horizontal Quota Active)' if standing['gender']=='Female' else '')}</p>
+            <div class="profile-card-title" style="color: #38BDF8;">
+                👤 Identity & Demographics
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">Candidate Name</span>
+                <span class="profile-value">{standing['matched_name']}</span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">Registration ID</span>
+                <span class="profile-value"><code>{standing['reg_id']}</code></span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">NEET Roll Number</span>
+                <span class="profile-value"><code>{standing['roll_no']}</code></span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">Gender</span>
+                <span class="profile-value">{standing['gender']} {('<span class="pill-green">33.3% Quota</span>' if standing['gender']=='Female' else '')}</span>
+            </div>
         </div>
         """, unsafe_allow_html=True)
 
     with pcol2:
         st.markdown(f"""
         <div class="profile-card">
-            <h4 style="margin:0 0 10px 0; color:#818CF8;">📊 Academic Standing</h4>
-            <p><b>NEET All India Rank:</b> #{standing['neet_rank']:,}</p>
-            <p><b>NEET Score:</b> {standing['neet_score']} / 720</p>
-            <p><b>AP State Merit Rank:</b> #{standing['state_merit_rank']:,} (Top {100-standing['state_percentile']:.1f}%)</p>
-            <p><b>State Percentile:</b> {standing['state_percentile']}%</p>
+            <div class="profile-card-title" style="color: #818CF8;">
+                📊 National & State Standing
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">NEET All India Rank (AIR)</span>
+                <span class="profile-value" style="color:#38BDF8;">#{standing['neet_rank']:,}</span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">NEET Exam Score</span>
+                <span class="profile-value">{standing['neet_score']} / 720</span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">AP State Merit Rank</span>
+                <span class="profile-value" style="color:#34D399;">#{standing['state_merit_rank']:,}</span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">State Percentile Standing</span>
+                <span class="profile-value"><span class="pill-cyan">Top {100-standing['state_percentile']:.2f}% ({standing['state_percentile']}%)</span></span>
+            </div>
         </div>
         """, unsafe_allow_html=True)
 
     with pcol3:
         st.markdown(f"""
         <div class="profile-card">
-            <h4 style="margin:0 0 10px 0; color:#34D399;">🏛️ Reservation & Quota Profile</h4>
-            <p><b>Social Category:</b> {standing['category']} (Statutory Share: {RESERVATION_PERCENTAGES.get(standing['category'], 50)}%)</p>
-            <p><b>Local Area:</b> {standing['area']} Region (85% Local Protection)</p>
-            <p><b>EWS Status:</b> {standing['ews']} {('(10% Supernumerary Eligible)' if standing['ews']=='Yes' else '')}</p>
-            <p><b>Minority Quota:</b> {standing['minority']}</p>
+            <div class="profile-card-title" style="color: #34D399;">
+                🏛️ Statutory Quotas & Categories
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">Social Category</span>
+                <span class="profile-value"><span class="pill-purple">{standing['category']}</span></span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">Statutory Share</span>
+                <span class="profile-value">{RESERVATION_PERCENTAGES.get(standing['category'], 50)}% State Quota</span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">Presidential Local Area</span>
+                <span class="profile-value"><span class="pill-green">{standing['area']} (85% Local)</span></span>
+            </div>
+            <div class="profile-row">
+                <span class="profile-label">EWS / Minority Status</span>
+                <span class="profile-value">{standing['ews']} EWS | {standing['minority']}</span>
+            </div>
         </div>
         """, unsafe_allow_html=True)
 
     st.markdown("<br>", unsafe_allow_html=True)
 
-    # Competitive Advantage Metrics
-    st.markdown("### 🔍 Profile Competitive Intelligence & Advantage Index")
-    cc1, cc2, cc3, cc4 = st.columns(4)
-    with cc1:
-        st.metric("Total AP Competitors", f"{standing['total_applicants']:,}", "State Applicant Pool")
-    with cc2:
-        st.metric(f"{standing['category']} Competitors", f"{standing['total_in_category']:,}", f"Category Rank #{standing['state_category_rank']:,}")
-    with cc3:
-        st.metric(f"{standing['area']} Local {standing['category']}", f"{standing['total_in_area_category']:,}", f"Local Rank #{standing['area_category_rank']:,}")
-    with cc4:
-        # Category Advantage Factor
+    # Competitive Advantage KPI Metrics
+    st.markdown("### 🔍 Category Advantage & Regional Standing")
+    sc1, sc2, sc3, sc4 = st.columns(4)
+    with sc1:
+        st.metric("Total AP Applicants", f"{standing['total_applicants']:,}", "Statewide Pool")
+    with sc2:
+        st.metric(f"State {standing['category']} Rank", f"#{standing['state_category_rank']:,}", f"Out of {standing['total_in_category']:,}")
+    with sc3:
+        st.metric(f"{standing['area']} Local {standing['category']} Rank", f"#{standing['area_category_rank']:,}", f"Out of {standing['total_in_area_category']:,}")
+    with sc4:
         cat_mult = round(standing["state_merit_rank"] / max(1, standing["state_category_rank"]), 1)
-        st.metric("Category Advantage Multiplier", f"{cat_mult}x", f"Rank #{standing['state_category_rank']} vs Overall #{standing['state_merit_rank']}")
+        st.metric("Reservation Leverage Ratio", f"{cat_mult}x Boost", f"Rank #{standing['state_category_rank']} vs State #{standing['state_merit_rank']}")
 
     st.markdown("<br>", unsafe_allow_html=True)
 
-    # Strategic Action Plan (Phased Roadmap)
+    # Step-by-Step Strategic Roadmap
     st.markdown("### 🗺️ Round-by-Round Strategic Action Roadmap")
 
     st.markdown(f"""
-    <div class="step-card">
-        <h4 style="margin:0 0 6px 0; color:#38BDF8;">📍 Phase 1: Document Verification & Grievance Window</h4>
-        <p style="margin:0; line-height:1.5; color:#CBD5E1;">
-        Ensure your uploaded caste certificate (MeeSeva/Integrated for {standing['category']}), 
+    <div class="roadmap-step" style="border-left-color: #38BDF8;">
+        <div class="roadmap-step-title">📍 Phase 1: Document Verification & Grievance Window</div>
+        <div class="roadmap-step-content">
+        Ensure your uploaded caste certificate (MeeSeva/Integrated for <b>{standing['category']}</b>), 
         study certificates (Class 6 to 12) for <b>{standing['area']} Local Status</b>, and EWS certificate (if applicable) 
         are approved without defects. If any discrepancy appears on the provisional merit list, submit grievances via the official student portal immediately.
-        </p>
+        </div>
     </div>
-    <div class="step-card">
-        <h4 style="margin:0 0 6px 0; color:#818CF8;">📍 Phase 2: Round 1 Web Options Choice Filling Strategy</h4>
-        <p style="margin:0; line-height:1.5; color:#CBD5E1;">
-        <b>Recommended Order for Rank #{standing['neet_rank']:,}:</b><br>
+
+    <div class="roadmap-step" style="border-left-color: #818CF8;">
+        <div class="roadmap-step-title">📍 Phase 2: Round 1 Web Options Choice Filling Strategy</div>
+        <div class="roadmap-step-content">
+        <b>Recommended Priority Sequence for Rank #{standing['neet_rank']:,}:</b><br>
         1. <b>Tier-1 Apex Govt Colleges:</b> Andhra Medical College, GMC Guntur, SVMC Tirupati, Kurnool Medical College.<br>
         2. <b>Established District Govt Colleges:</b> RMC Kakinada, SMC Vijayawada, ACSR Nellore, GMC Anantapur, GMC Kadapa.<br>
         3. <b>New Govt Medical Colleges:</b> GMC Vizianagaram, Rajamahendravaram, Eluru, Machilipatnam, Nandyal, Piduguralla, Pulivendula.<br>
         4. <b>Top Category-A Private Medical Colleges:</b> ASRAM Eluru, Narayana Nellore, NRI Guntur, GSL Rajahmundry, PES Kuppam, Apollo Chittoor.<br>
         5. <b>BDS Dental Backup:</b> Govt Dental College Vijayawada & RIMS Kadapa.
-        </p>
+        </div>
     </div>
-    <div class="step-card">
-        <h4 style="margin:0 0 6px 0; color:#34D399;">📍 Phase 3: Round 2 Upgradation & Sliding Protocol</h4>
-        <p style="margin:0; line-height:1.5; color:#CBD5E1;">
+
+    <div class="roadmap-step" style="border-left-color: #34D399;">
+        <div class="roadmap-step-title">📍 Phase 3: Round 2 Upgradation & Sliding Protocol</div>
+        <div class="roadmap-step-content">
         If allotted a Category-A or Government seat in Round 1, complete the reporting formalities to retain your seat security. 
         Opt for <b>Web Options Sliding</b> in Round 2 to compete for premier college upgradation without losing your initial seat.
-        </p>
+        </div>
     </div>
-    <div class="step-card">
-        <h4 style="margin:0 0 6px 0; color:#F59E0B;">📍 Phase 4: Financial Planning & Fee Structure</h4>
-        <p style="margin:0; line-height:1.5; color:#CBD5E1;">
+
+    <div class="roadmap-step" style="border-left-color: #F59E0B;">
+        <div class="roadmap-step-title">📍 Phase 4: Financial Planning & Fee Structure</div>
+        <div class="roadmap-step-content">
         • <b>Government MBBS / BDS (State Quota):</b> Tuition Fee: <b>₹15,000 / year</b> (University Registration Fee: ~₹10,600).<br>
         • <b>Private Medical College Category-A (Convenor):</b> Government-regulated Tuition Fee: <b>₹16,500 / year</b>.<br>
         • <b>Private Medical College Category-B (Management Quota):</b> Tuition Fee: <b>₹12,00,000 to ₹13,20,000 / year</b>.<br>
         • <b>Private BDS Dental (Cat-A):</b> Tuition Fee: <b>₹14,000 / year</b>.
-        </p>
+        </div>
     </div>
-    <div class="step-card">
-        <h4 style="margin:0 0 6px 0; color:#EF4444;">📍 Phase 5: Mandatory Document Verification Checklist</h4>
-        <p style="margin:0; line-height:1.5; color:#CBD5E1;">
+
+    <div class="roadmap-step" style="border-left-color: #F43F5E;">
+        <div class="roadmap-step-title">📍 Phase 5: Mandatory Document Verification Checklist</div>
+        <div class="roadmap-step-content">
         Keep the following original documents along with 3 sets of attested photocopies ready:<br>
         ✅ NEET UG Admit Card & Score Card 2026<br>
         ✅ SSC / 10th Class Marks Memo (Date of Birth Proof)<br>
@@ -410,7 +620,7 @@ with tab_plan:
         ✅ EWS Income & Asset Certificate for 2026-27 (if applicable)<br>
         ✅ Transfer Certificate (TC) & Residence Certificate<br>
         ✅ Recent Passport Size Photographs (10 copies)
-        </p>
+        </div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -418,32 +628,32 @@ with tab_plan:
 # ==================== TAB 2: ADMISSION VERDICT & STANDING ====================
 with tab_verdict:
     box_class = (
-        "verdict-box-green" if prediction["verdict_color"] == "green"
-        else "verdict-box-blue" if prediction["verdict_color"] == "blue"
-        else "verdict-box-yellow" if prediction["verdict_color"] == "yellow"
-        else "verdict-box-orange"
+        "verdict-banner-confirmed" if prediction["verdict_color"] == "green"
+        else "verdict-banner-pvta" if prediction["verdict_color"] == "blue"
+        else "verdict-banner-bds" if prediction["verdict_color"] == "yellow"
+        else "verdict-banner-mgmt"
     )
 
     st.markdown(f"""
     <div class="{box_class}">
-        <h2 style="margin:0 0 10px 0; font-size:1.6rem; color:#FFFFFF;">{prediction['verdict_title']}</h2>
-        <p style="font-size:1.1rem; margin:0; line-height:1.6; color:#F1F5F9;">{prediction['verdict_message']}</p>
+        <div class="verdict-heading">{prediction['verdict_title']}</div>
+        <div class="verdict-body">{prediction['verdict_message']}</div>
     </div>
     """, unsafe_allow_html=True)
 
-    mcol1, mcol2, mcol3, mcol4, mcol5 = st.columns(5)
-    with mcol1:
+    vm1, vm2, vm3, vm4, vm5 = st.columns(5)
+    with vm1:
         st.metric("AP State Merit Rank", f"#{standing['state_merit_rank']:,}", f"Top {100-standing['state_percentile']:.1f}%")
-    with mcol2:
+    with vm2:
         st.metric(f"State {standing['category']} Rank", f"#{standing['state_category_rank']:,}", f"Out of {standing['total_in_category']:,}")
-    with mcol3:
-        st.metric(f"{standing['area']} Local {standing['category']} Rank", f"#{standing['area_category_rank']:,}", f"Out of {standing['total_in_area_category']:,}")
-    with mcol4:
+    with vm3:
+        st.metric(f"{standing['area']} Local Rank", f"#{standing['area_category_rank']:,}", f"Out of {standing['total_in_area_category']:,}")
+    with vm4:
         if standing["gender"] == "Female":
-            st.metric("Female Local Rank", f"#{standing['female_area_category_rank']:,}", "33.3% Quota")
+            st.metric("Female Local Rank", f"#{standing['female_area_category_rank']:,}", "33.3% Quota Active")
         else:
-            st.metric("NEET Score", f"{standing['neet_score']}/720", f"AIR #{standing['neet_rank']:,}")
-    with mcol5:
+            st.metric("NEET Exam Score", f"{standing['neet_score']}/720", f"AIR #{standing['neet_rank']:,}")
+    with vm5:
         st.metric("Confirmed Govt Seats", f"{prediction['confirmed_govt_count']} Colleges", "High Chance")
 
     st.markdown("<br>", unsafe_allow_html=True)
@@ -458,24 +668,24 @@ with tab_verdict:
         st.plotly_chart(create_probability_gauge(top_prob), use_container_width=True)
 
     with rcol2:
-        st.markdown("### 📋 Strategic Counselling Guidance (Round 1 & Round 2)")
+        st.markdown("### 📋 Choice-Filling Strategic Guidance")
         if prediction["confirmed_govt_count"] > 0:
             st.success(f"""
-            **Recommended Web Options Strategy:**
-            1. Place top premier Govt Medical Colleges (**Andhra Medical College, GMC Guntur, SVMC Tirupati, KMC Kurnool**) as top priorities.
-            2. Follow with established district medical colleges in your local area (**{standing['area']} Region**).
-            3. You have guaranteed admission under the State Convenor Quota (Annual Tuition Fee: **₹15,000/yr**).
+            **Optimal Web Options Strategy:**
+            1. Put premier institutions (**Andhra Medical College, GMC Guntur, SVMC Tirupati, KMC Kurnool**) as choices #1 to #4.
+            2. Follow with established district medical colleges in **{standing['area']} Region**.
+            3. Guaranteed admission under Convenor State Quota (**₹15,000/yr tuition fee**).
             """)
         elif prediction["confirmed_pvt_a_count"] > 0:
             st.info(f"""
-            **Recommended Web Options Strategy:**
+            **Optimal Web Options Strategy:**
             1. Fill all Government Medical Colleges first for upgradation sliding in Round 2.
             2. Place Top Private Medical Colleges (**ASRAM Eluru, Narayana Nellore, NRI Guntur, GSL Rajahmundry, PES Kuppam**) in Category-A Convenor Quota.
             3. Government Regulated Fee for Category-A is **₹16,500/year**.
             """)
         else:
             st.warning(f"""
-            **Recommended Web Options Strategy:**
+            **Optimal Web Options Strategy:**
             1. Apply for Government Dental Colleges (Vijayawada / Kadapa) for low-cost medical career.
             2. Register for **Category-B (Management Quota / SFI)** counselling via Dr. YSRUHS portal (Fee: ~₹12.0L - 13.2L/year).
             3. Consider top private dental institutes (Sibar, Vishnu, ANIDS).
