@@ -432,7 +432,7 @@ with st.sidebar:
     """)
     st.caption("_Seat counts pending official gazette verification. See data/provenance/manifest.json._")
 
-# Execute domain-layer prediction (replaces legacy run_full_prediction)
+# Execute domain-layer prediction
 prediction = run_prediction_safe(
     neet_rank=neet_rank,
     neet_score=neet_score,
@@ -807,95 +807,91 @@ with tab_colleges:
 with tab_seat_matrix:
     st.markdown("### 🏛️ Official AP NMC Seat Matrix Directory")
     st.markdown("""
-    **Verified NMC & Dr. YSRUHS State Quota Structure:**
-    - **Total MBBS Seats:** Exactly **7,465 seats** (AIQ Central Pool: **803 seats** | State Quota: **6,662 seats**).
-    - **19 Government Medical Colleges:** **3,415 seats** (AIQ 15% ~ 512 seats, State 85% ~ 2,903 seats).
-    - **20 Private Medical Colleges:** **3,800 seats** (Cat-A Convener: 1,900 seats, Cat-B Management: 1,330 seats, Cat-C NRI: 570 seats).
-    - **2 Deemed / Balance Pools:** **250 seats** (GITAM 150 + Balance 100).
-    - **16 Dental (BDS) Colleges:** **1,440 seats** (2 Govt: 160 seats, 14 Private: 1,280 seats).
+    **Verified NMC & Dr. YSRUHS State Quota Structure (sources pending official verification):**
+    - **19 Government Medical Colleges** — full list loaded from NMC data
+    - **20 Private Medical Colleges** — Cat-A/B/C splits loaded
+    - **2 Deemed Universities** — MCC central counselling route
+    - **Dental (BDS) Colleges** — data pending addition
     """)
+    st.caption(f"Data status: {_seat_repo.ui_verification_badge()[0]}")
 
     matrix_type = st.radio(
         "Select Matrix View:",
-        ["19 Government Medical Colleges (3,415 Seats)", "20 Private Medical Colleges (3,800 Seats)", "Deemed Pools (250 Seats)", "16 Dental (BDS) Colleges (1,440 Seats)"],
+        ["19 Government Medical Colleges", "20 Private Medical Colleges", "Deemed Pools", "Dental (BDS) Colleges"],
         horizontal=True,
         key="matrix_view_radio"
     )
 
     if "Government" in matrix_type:
+        _govt_cols = _seat_repo.government_colleges()
         govt_df = pd.DataFrame([
             {
-                "Code": c["code"],
-                "College Name": c["name"],
-                "District": c["district"],
-                "Region": c["region"],
-                "Total Intake": c["total_seats"],
-                "AIQ Seats (15%)": c.get("aiq_seats", 0),
-                "State Pool (85%)": c.get("state_seats", 0),
-                "Annual Fee": f"₹{c['fee_cat_a']:,}",
-                "Hospital Beds": c["hospital_beds"],
-                "Est. Year": c.get("established", "-")
+                "Code": c.code,
+                "College Name": c.name,
+                "District": c.district,
+                "Region": c.region,
+                "Total Intake": c.total_mbbs_seats,
+                "AIQ Seats (15%)": c.seats_aiq if c.seats_aiq else "⚠️ pending",
+                "State Pool (85%)": c.seats_state if c.seats_state else "⚠️ pending",
+                "Annual Fee": f"₹{c.fee_annual_cat_a_inr:,}" if c.fee_annual_cat_a_inr else "—",
+                "Hospital Beds": c.hospital_beds if c.hospital_beds else "—",
+                "Est. Year": c.established if c.established else "—",
+                "Source": c.source_id,
             }
-            for c in GOVERNMENT_MEDICAL_COLLEGES
+            for c in _govt_cols
         ])
         st.dataframe(govt_df, use_container_width=True, hide_index=True)
-        st.metric("Total Government MBBS Seats", f"{sum(c['total_seats'] for c in GOVERNMENT_MEDICAL_COLLEGES):,} across 19 Colleges")
+        st.metric("Total Government MBBS Seats", f"{sum(c.total_mbbs_seats for c in _govt_cols):,} across {len(_govt_cols)} Colleges")
+        st.caption(f"⚠️ {_seat_repo.ui_verification_badge()[0]} — seat counts and AIQ splits may change once official gazette is verified.")
 
     elif "Private Medical" in matrix_type:
+        _pvt_cols = _seat_repo.private_colleges()
         pvt_df = pd.DataFrame([
             {
-                "Code": c["code"],
-                "College Name": c["name"],
-                "District": c["district"],
-                "Region": c["region"],
-                "Total Intake": c["total_seats"],
-                "Category-A (50%)": c.get("seats_cat_a", 0),
-                "Category-B (35%)": c.get("seats_cat_b", 0),
-                "Category-C (15%)": c.get("seats_cat_c", 0),
-                "Cat-A Fee": f"₹{c['fee_cat_a']:,}",
-                "Cat-B Fee": f"₹{c['fee_cat_b']:,}",
-                "Beds": c["hospital_beds"]
+                "Code": c.code,
+                "College Name": c.name,
+                "District": c.district,
+                "Region": c.region,
+                "Total Intake": c.total_mbbs_seats,
+                "Category-A (Convenor)": c.seats_cat_a,
+                "Category-B (Management)": c.seats_cat_b,
+                "Category-C (NRI)": c.seats_cat_c,
+                "Cat-A Fee": f"₹{c.fee_annual_cat_a_inr:,}" if c.fee_annual_cat_a_inr else "—",
+                "Cat-B Fee": f"₹{c.fee_annual_cat_b_inr:,}" if c.fee_annual_cat_b_inr else "—",
+                "Beds": c.hospital_beds if c.hospital_beds else "—",
+                "Source": c.source_id,
             }
-            for c in PRIVATE_MEDICAL_COLLEGES
+            for c in _pvt_cols
         ])
         st.dataframe(pvt_df, use_container_width=True, hide_index=True)
-        st.metric("Total Private MBBS Seats", f"{sum(c['total_seats'] for c in PRIVATE_MEDICAL_COLLEGES):,} across 20 Colleges")
+        st.metric("Total Private MBBS Seats", f"{sum(c.total_mbbs_seats for c in _pvt_cols):,} across {len(_pvt_cols)} Colleges")
+        st.caption("⚠️ Cat-A/B/C splits are pending official YSRUHS private college notification verification.")
 
     elif "Deemed" in matrix_type:
+        _deemed_cols = _seat_repo.deemed_colleges()
         deemed_df = pd.DataFrame([
             {
-                "Code": c["code"],
-                "College Name": c["name"],
-                "District": c["district"],
-                "Region": c["region"],
-                "Total Intake": c["total_seats"],
-                "Category-B (Management)": c.get("seats_cat_b", 0),
-                "Category-C (NRI)": c.get("seats_cat_c", 0),
-                "Annual Fee": f"₹{c['fee_cat_b']:,}",
-                "Beds": c["hospital_beds"]
+                "Code": c.code,
+                "College Name": c.name,
+                "District": c.district,
+                "Region": c.region,
+                "Total Intake": c.total_mbbs_seats,
+                "Category-B (Management)": c.seats_cat_b,
+                "Category-C (NRI)": c.seats_cat_c,
+                "Annual Fee": f"₹{c.fee_annual_cat_b_inr:,}" if c.fee_annual_cat_b_inr else "—",
+                "Beds": c.hospital_beds if c.hospital_beds else "—",
+                "Authority": c.college_type,
+                "Source": c.source_id,
             }
-            for c in DEEMED_MEDICAL_COLLEGES
+            for c in _deemed_cols
         ])
         st.dataframe(deemed_df, use_container_width=True, hide_index=True)
+        st.info("Deemed universities are allocated via MCC central counselling (not AP state convenor).")
 
     else:
-        dental_df = pd.DataFrame([
-            {
-                "Code": c["code"],
-                "College Name": c["name"],
-                "District": c["district"],
-                "Region": c["region"],
-                "Type": c["type"],
-                "Total Seats": c["total_seats"],
-                "Cat-A Seats": c.get("seats_cat_a", 0),
-                "Cat-B Seats": c.get("seats_cat_b", 0),
-                "Cat-C Seats": c.get("seats_cat_c", 0),
-                "Annual Fee (Cat-A)": f"₹{c['fee_cat_a']:,}"
-            }
-            for c in DENTAL_COLLEGES
-        ])
-        st.dataframe(dental_df, use_container_width=True, hide_index=True)
-        st.metric("Total BDS Dental Seats", f"{sum(c['total_seats'] for c in DENTAL_COLLEGES):,} across 16 Colleges")
+        # BDS Dental colleges not yet loaded in domain layer
+        st.info("🦷 Dental (BDS) college data is pending addition to the seat matrix. Coming in the next update.")
+        st.caption("16 dental colleges with ~1,440 BDS seats will be added once official NMC BDS data is verified.")
 
 
 # ==================== TAB 5: COMPETITION & RANK ANALYTICS ====================
