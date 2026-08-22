@@ -16,9 +16,16 @@ class TabularExporter:
     """Exports extracted PDF data to Excel (.xlsx), CSV, and Parquet formats."""
 
     @staticmethod
-    def export_to_excel(doc: ExtractedDocument, output_path: str) -> str:
+    def export_to_excel(
+        doc: ExtractedDocument,
+        output_path: str,
+        progress_callback: Optional[Any] = None
+    ) -> str:
         """Generates a professional, multi-sheet Excel workbook preserving 100% of PDF data."""
         os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
+
+        if progress_callback:
+            progress_callback(0.80, f"Generating multi-sheet Excel workbook ({len(doc.tables)} tables)...")
 
         with pd.ExcelWriter(output_path, engine="openpyxl") as writer:
             # 1. Summary Sheet
@@ -103,6 +110,9 @@ class TabularExporter:
                     
                     adjusted_width = min(max(max_len + 3, 12), 60)
                     ws.column_dimensions[col_letter].width = adjusted_width
+
+        if progress_callback:
+            progress_callback(0.85, "Excel workbook generated & styled.")
 
         logger.info(f"Excel workbook exported successfully: {output_path}")
         return output_path

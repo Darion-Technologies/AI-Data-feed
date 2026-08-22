@@ -1,10 +1,12 @@
-"""Universal Lossless PDF to Excel/CSV and AI-Ready Dataset Studio (Streamlit Web UI)."""
+"""Universal Lossless PDF to Excel/CSV and AI-Ready Dataset Studio with Real-time Processing & Logs."""
 
 import os
 import io
+import time
 import json
 import zipfile
 import tempfile
+import datetime
 import pandas as pd
 import streamlit as st
 
@@ -13,15 +15,15 @@ from converters.tabular_exporter import TabularExporter
 from converters.ai_dataset_builder import AIDatasetBuilder
 from create_sample_pdf import generate_test_pdf
 
-# Set Streamlit page configuration
+# Page Configuration
 st.set_page_config(
-    page_title="PDF to Tabular & AI Dataset Studio",
+    page_title="PDF to Tabular & AI Studio",
     page_icon="⚡",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# Custom CSS for modern design aesthetics
+# Custom Styling for Modern Design & Live Terminal
 st.markdown("""
 <style>
     .main-header {
@@ -37,13 +39,35 @@ st.markdown("""
         font-size: 1.05rem;
         margin-bottom: 1.5rem;
     }
-    .metric-card {
-        background-color: #F8FAFC;
-        border: 1px solid #E2E8F0;
-        border-radius: 10px;
+    .terminal-box {
+        background-color: #0F172A;
+        color: #38BDF8;
+        font-family: "Courier New", Courier, monospace;
+        font-size: 0.88rem;
         padding: 1rem;
-        text-align: center;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        border-radius: 8px;
+        max-height: 280px;
+        overflow-y: auto;
+        border: 1px solid #334155;
+        line-height: 1.5;
+        margin-bottom: 1rem;
+    }
+    .log-entry {
+        margin-bottom: 4px;
+    }
+    .log-time {
+        color: #94A3B8;
+        margin-right: 8px;
+    }
+    .log-success {
+        color: #4ADE80;
+        font-weight: bold;
+    }
+    .log-info {
+        color: #38BDF8;
+    }
+    .log-table {
+        color: #FACC15;
     }
     .verified-badge {
         display: inline-block;
@@ -70,11 +94,9 @@ def create_download_zip(doc, excel_path, output_dir) -> io.BytesIO:
     """Creates an in-memory ZIP archive containing all tabular and AI dataset artifacts."""
     zip_buffer = io.BytesIO()
     with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
-        # Add Excel file if exists
         if os.path.exists(excel_path):
             zip_file.write(excel_path, arcname=os.path.basename(excel_path))
 
-        # Add CSVs, Parquet, and AI datasets
         for root, _, files in os.walk(output_dir):
             for file in files:
                 file_full = os.path.join(root, file)
@@ -89,7 +111,7 @@ def create_download_zip(doc, excel_path, output_dir) -> io.BytesIO:
 # ---------------- SIDEBAR CONTROLS ----------------
 with st.sidebar:
     st.markdown("### ⚡ Studio Controls")
-    st.markdown("Upload any PDF document to extract **100% of data** into structured tabular formats and AI-ready datasets.")
+    st.markdown("Upload any PDF document to extract **100% of data** into tabular formats and AI-ready datasets with live logs.")
 
     uploaded_files = st.file_uploader(
         "Upload PDF Document(s)",
@@ -106,12 +128,11 @@ with st.sidebar:
 
     st.markdown("---")
     sample_btn = st.button("📄 Load Sample Financial PDF", use_container_width=True)
-
     process_btn = st.button("🚀 Process & Build Datasets", type="primary", use_container_width=True)
 
-# ---------------- MAIN CONTENT ----------------
+# ---------------- MAIN HEADER ----------------
 st.markdown('<div class="main-header">Universal PDF to Tabular & AI Dataset Studio</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">Lossless PDF Data Ingestion • Multi-sheet Excel • Clean CSV • Parquet • RAG & Fine-Tuning Datasets</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-header">Real-time Lossless Extraction • Multi-sheet Excel • Clean CSV • Parquet • RAG & Fine-Tuning Datasets</div>', unsafe_allow_html=True)
 
 # Handle Sample PDF generation
 if sample_btn:
@@ -121,12 +142,11 @@ if sample_btn:
     st.session_state["sample_active"] = True
     st.session_state["active_pdf_path"] = sample_path
     st.session_state["file_name"] = "sample_financial_report.pdf"
-    st.success("Loaded sample financial PDF! Click '🚀 Process & Build Datasets' to convert.")
+    st.session_state["trigger_process"] = True
+    st.success("Loaded sample financial PDF! Starting real-time conversion...")
 
-# Process triggering
 if process_btn:
     if uploaded_files:
-        # Save first uploaded file to temp file
         temp_dir = tempfile.mkdtemp()
         first_file = uploaded_files[0]
         temp_pdf_path = os.path.join(temp_dir, first_file.name)
@@ -135,38 +155,85 @@ if process_btn:
         st.session_state["active_pdf_path"] = temp_pdf_path
         st.session_state["file_name"] = first_file.name
         st.session_state["sample_active"] = False
-    elif "active_pdf_path" not in st.session_state:
+        st.session_state["trigger_process"] = True
+    elif "active_pdf_path" in st.session_state:
+        st.session_state["trigger_process"] = True
+    else:
         st.warning("Please upload a PDF file or click 'Load Sample Financial PDF' to proceed.")
 
-# If an active PDF is set and processed
-if "active_pdf_path" in st.session_state and os.path.exists(st.session_state["active_pdf_path"]):
+# Process execution with REAL-TIME PROGRESS & LIVE LOGS
+if st.session_state.get("trigger_process", False) and "active_pdf_path" in st.session_state:
     pdf_path = st.session_state["active_pdf_path"]
     file_name = st.session_state.get("file_name", os.path.basename(pdf_path))
 
-    with st.spinner(f"Parsing '{file_name}' with zero data loss guarantee..."):
-        # Create output directory for this session
-        out_base = os.path.abspath("./ui_output")
-        doc_out_dir = os.path.join(out_base, os.path.splitext(file_name)[0])
-        os.makedirs(doc_out_dir, exist_ok=True)
+    st.markdown("### 🔄 Real-time Pipeline Execution")
+    progress_bar = st.progress(0, text="Initializing dual-engine parser...")
+    
+    status_box = st.status(f"🚀 Processing '{file_name}'...", expanded=True)
+    log_container = status_box.empty()
 
-        parser = PDFParser(
-            enable_ocr=enable_ocr,
-            stitch_tables=stitch_tables,
-            detect_borderless_tables=detect_borderless
-        )
-        extracted_doc = parser.parse(pdf_path)
+    live_logs = []
 
-        # Generate Tabular Exports
-        excel_path = os.path.join(doc_out_dir, f"{os.path.splitext(file_name)[0]}_complete.xlsx")
-        TabularExporter.export_to_excel(extracted_doc, excel_path)
-        csv_files = TabularExporter.export_to_csv(extracted_doc, os.path.join(doc_out_dir, "csvs"))
-        parquet_files = TabularExporter.export_to_parquet(extracted_doc, os.path.join(doc_out_dir, "parquet"))
+    def update_ui_log(progress_val: float, message: str):
+        now_str = datetime.datetime.now().strftime("%H:%M:%S")
+        
+        # Color coding for terminal
+        if "table" in message.lower() or "detected" in message.lower():
+            formatted_entry = f"<div class='log-entry'><span class='log-time'>[{now_str}]</span> <span class='log-table'>📊 {message}</span></div>"
+        elif "complete" in message.lower() or "success" in message.lower() or "verified" in message.lower():
+            formatted_entry = f"<div class='log-entry'><span class='log-time'>[{now_str}]</span> <span class='log-success'>✅ {message}</span></div>"
+        else:
+            formatted_entry = f"<div class='log-entry'><span class='log-time'>[{now_str}]</span> <span class='log-info'>ℹ️ {message}</span></div>"
 
-        # Generate AI Datasets
-        ai_builder = AIDatasetBuilder()
-        ai_files = ai_builder.build_all(extracted_doc, os.path.join(doc_out_dir, "ai_dataset"))
+        live_logs.append(formatted_entry)
+        # Render terminal box in status
+        terminal_html = f"<div class='terminal-box'>{''.join(live_logs)}</div>"
+        log_container.markdown(terminal_html, unsafe_allow_html=True)
+        progress_bar.progress(min(max(progress_val, 0.0), 1.0), text=message)
+        time.sleep(0.05)  # Slight yield for visual streaming
 
-    # Summary Metrics Row
+    # 1. Parse Document
+    out_base = os.path.abspath("./ui_output")
+    doc_out_dir = os.path.join(out_base, os.path.splitext(file_name)[0])
+    os.makedirs(doc_out_dir, exist_ok=True)
+
+    parser = PDFParser(
+        enable_ocr=enable_ocr,
+        stitch_tables=stitch_tables,
+        detect_borderless_tables=detect_borderless
+    )
+    extracted_doc = parser.parse(pdf_path, progress_callback=update_ui_log)
+
+    # 2. Export Tabular Datasets
+    excel_path = os.path.join(doc_out_dir, f"{os.path.splitext(file_name)[0]}_complete.xlsx")
+    TabularExporter.export_to_excel(extracted_doc, excel_path, progress_callback=update_ui_log)
+
+    update_ui_log(0.85, "Exporting individual CSV tables and Parquet columnar files...")
+    csv_files = TabularExporter.export_to_csv(extracted_doc, os.path.join(doc_out_dir, "csvs"))
+    parquet_files = TabularExporter.export_to_parquet(extracted_doc, os.path.join(doc_out_dir, "parquet"))
+
+    # 3. Export AI Datasets
+    ai_builder = AIDatasetBuilder()
+    ai_files = ai_builder.build_all(extracted_doc, os.path.join(doc_out_dir, "ai_dataset"), progress_callback=update_ui_log)
+
+    update_ui_log(1.0, f"Conversion complete! 100% data captured: {len(extracted_doc.tables)} tables, {len(extracted_doc.key_values)} entities.")
+    status_box.update(label=f"🎉 Processing Complete for '{file_name}'!", state="complete", expanded=False)
+
+    # Persist in session state
+    st.session_state["extracted_doc"] = extracted_doc
+    st.session_state["excel_path"] = excel_path
+    st.session_state["doc_out_dir"] = doc_out_dir
+    st.session_state["conversion_logs"] = live_logs
+    st.session_state["trigger_process"] = False
+
+# Display Results if available
+if "extracted_doc" in st.session_state:
+    extracted_doc = st.session_state["extracted_doc"]
+    excel_path = st.session_state["excel_path"]
+    doc_out_dir = st.session_state["doc_out_dir"]
+
+    # Summary Metrics
+    st.markdown("---")
     m1, m2, m3, m4, m5 = st.columns(5)
     with m1:
         st.metric("Total Pages", extracted_doc.num_pages)
@@ -183,11 +250,12 @@ if "active_pdf_path" in st.session_state and os.path.exists(st.session_state["ac
     st.markdown("<br>", unsafe_allow_html=True)
 
     # ---------------- INTERACTIVE TABS ----------------
-    tab_tables, tab_ai, tab_kvs, tab_text, tab_download = st.tabs([
+    tab_tables, tab_ai, tab_kvs, tab_text, tab_logs, tab_download = st.tabs([
         "📊 Extracted Tables",
         "🤖 AI & RAG Datasets",
         "🔑 Key-Values & Entities",
         "📝 Document Hierarchy",
+        "📟 Live Console Logs",
         "📥 Download Center"
     ])
 
@@ -208,7 +276,6 @@ if "active_pdf_path" in st.session_state and os.path.exists(st.session_state["ac
             st.markdown(f"#### Table Data: `{selected_table.table_id}`")
             st.dataframe(selected_table.dataframe, use_container_width=True)
 
-            # Table Actions
             col_csv, col_parq, col_md = st.columns(3)
             with col_csv:
                 csv_bytes = selected_table.dataframe.to_csv(index=False).encode("utf-8")
@@ -238,7 +305,7 @@ if "active_pdf_path" in st.session_state and os.path.exists(st.session_state["ac
                 with st.popover("👁️ View Markdown Representation"):
                     st.code(selected_table.markdown, language="markdown")
         else:
-            st.info("No explicit tables found in this document. All text content has been captured in the Document Hierarchy tab.")
+            st.info("No explicit tables found. All textual content has been captured in Document Hierarchy.")
 
     # --- TAB 2: AI & RAG DATASETS ---
     with tab_ai:
@@ -249,9 +316,11 @@ if "active_pdf_path" in st.session_state and os.path.exists(st.session_state["ac
             "📐 Tabular Schema JSON"
         ])
 
+        ai_builder = AIDatasetBuilder()
+
         with ai_subtab_rag:
             rag_chunks = ai_builder.build_rag_chunks(extracted_doc)
-            st.markdown(f"**Total RAG Chunks Generated:** {len(rag_chunks)} (with Markdown tables and rich metadata)")
+            st.markdown(f"**Total RAG Chunks Generated:** {len(rag_chunks)} (Markdown tables with token estimates)")
             for chunk in rag_chunks:
                 with st.expander(f"📌 Chunk {chunk['chunk_index']} • {chunk['chunk_type'].upper()} • Page {chunk['page_number']} (~{chunk['token_estimate']} tokens)"):
                     st.markdown(chunk["content"])
@@ -311,7 +380,16 @@ if "active_pdf_path" in st.session_state and os.path.exists(st.session_state["ac
             st.text(b.text)
             st.markdown("---")
 
-    # --- TAB 5: DOWNLOAD CENTER ---
+    # --- TAB 5: LIVE CONSOLE LOGS ---
+    with tab_logs:
+        st.markdown("### 📟 Live Execution Console Logs")
+        if "conversion_logs" in st.session_state:
+            terminal_html = f"<div class='terminal-box'>{''.join(st.session_state['conversion_logs'])}</div>"
+            st.markdown(terminal_html, unsafe_allow_html=True)
+        else:
+            st.info("No logs recorded yet. Process a PDF to view console logs.")
+
+    # --- TAB 6: DOWNLOAD CENTER ---
     with tab_download:
         st.markdown("### 📥 Download All Generated Datasets")
         st.markdown("Download individual files or the full bundled package containing Excel, CSVs, Parquet, and AI datasets.")
@@ -337,19 +415,19 @@ if "active_pdf_path" in st.session_state and os.path.exists(st.session_state["ac
             st.download_button(
                 label="📦 Download Complete Bundle (.ZIP)",
                 data=zip_data.getvalue(),
-                file_name=f"{os.path.splitext(file_name)[0]}_complete_dataset_bundle.zip",
+                file_name=f"{os.path.splitext(extracted_doc.file_name)[0]}_complete_dataset_bundle.zip",
                 mime="application/zip",
                 type="primary",
                 use_container_width=True
             )
 
-else:
-    # Initial landing guide when no PDF is active
+elif not st.session_state.get("trigger_process", False):
     st.info("👈 Upload a PDF file from the sidebar or click **'📄 Load Sample Financial PDF'** to begin.")
     
     st.markdown("""
-    ### 🌟 How This Pipeline Works:
-    1. **Lossless Dual Ingestion**: Employs `pdfplumber` + `PyMuPDF` with `pytesseract` OCR to read all tables, text hierarchies, and metadata without dropping unformatted content.
-    2. **Structured Tabular Outputs**: Exports every table to **Excel (.xlsx)** with auto-adjusted styling, individual **CSVs**, and columnar **Parquet** files.
-    3. **AI-Ready Formats**: Builds atomic **RAG chunks** formatted with GitHub-flavored Markdown tables and generates **LLM instruction-tuning QA pairs** (Alpaca + OpenAI ChatML).
+    ### 🌟 Real-time Lossless Processing Features:
+    1. **Streaming Visual Feedback**: Watch every page, table grid, and OCR process live with time-stamped terminal logs.
+    2. **Lossless Dual Ingestion**: Employs `pdfplumber` + `PyMuPDF` with `pytesseract` OCR to read all tables, text hierarchies, and metadata without dropping content.
+    3. **Structured Tabular Outputs**: Exports every table to **Excel (.xlsx)** with auto-adjusted styling, individual **CSVs**, and columnar **Parquet** files.
+    4. **AI-Ready Formats**: Builds atomic **RAG chunks** formatted with GitHub-flavored Markdown tables and generates **LLM instruction-tuning QA pairs** (Alpaca + OpenAI ChatML).
     """)

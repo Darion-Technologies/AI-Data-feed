@@ -17,12 +17,19 @@ class AIDatasetBuilder:
     def __init__(self, token_char_ratio: float = 4.0):
         self.token_char_ratio = token_char_ratio
 
-    def build_all(self, doc: ExtractedDocument, output_dir: str) -> Dict[str, str]:
+    def build_all(
+        self,
+        doc: ExtractedDocument,
+        output_dir: str,
+        progress_callback: Optional[Any] = None
+    ) -> Dict[str, str]:
         """Builds all AI dataset formats and saves them in the output directory."""
         os.makedirs(output_dir, exist_ok=True)
         created_files: Dict[str, str] = {}
 
         # 1. RAG Chunks Dataset
+        if progress_callback:
+            progress_callback(0.88, "Building RAG semantic markdown chunks with token estimates...")
         rag_path = os.path.join(output_dir, "dataset_rag_chunks.jsonl")
         rag_chunks = self.build_rag_chunks(doc)
         with open(rag_path, "w", encoding="utf-8") as f:
@@ -31,6 +38,8 @@ class AIDatasetBuilder:
         created_files["rag_jsonl"] = rag_path
 
         # 2. Instruction / Fine-Tuning Dataset (Alpaca + ChatML)
+        if progress_callback:
+            progress_callback(0.92, "Synthesizing LLM Fine-Tuning QA pairs (Alpaca + ChatML)...")
         instruct_path = os.path.join(output_dir, "dataset_instruction_tuning.jsonl")
         instruct_samples = self.build_instruction_dataset(doc)
         with open(instruct_path, "w", encoding="utf-8") as f:
@@ -39,6 +48,8 @@ class AIDatasetBuilder:
         created_files["instruction_jsonl"] = instruct_path
 
         # 3. Knowledge Graph / Entity JSON
+        if progress_callback:
+            progress_callback(0.96, "Generating Knowledge Graph nodes and entity relations...")
         kg_path = os.path.join(output_dir, "dataset_knowledge_graph.json")
         kg_data = self.build_knowledge_graph(doc)
         with open(kg_path, "w", encoding="utf-8") as f:
@@ -51,6 +62,9 @@ class AIDatasetBuilder:
         with open(tabular_ai_path, "w", encoding="utf-8") as f:
             json.dump(tables_summary, f, indent=2, ensure_ascii=False)
         created_files["tables_ai_json"] = tabular_ai_path
+
+        if progress_callback:
+            progress_callback(1.0, "All AI datasets successfully assembled!")
 
         logger.info(f"AI datasets successfully generated in: {output_dir}")
         return created_files
