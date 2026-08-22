@@ -1,4 +1,4 @@
-"""Universal Lossless PDF to Excel/CSV and AI-Ready Dataset Studio with Real-time Processing, Logs, Executable AI Chat, and Past Outputs Explorer."""
+"""Universal Lossless PDF to Excel/CSV and AI-Ready Dataset Studio with Live Logs, Executable AI Chat, API Key Connectors, and Past Outputs."""
 
 import os
 import io
@@ -141,6 +141,70 @@ with st.sidebar:
     process_btn = st.button("🚀 Process & Build Datasets", type="primary", use_container_width=True)
 
     st.markdown("---")
+    st.markdown("#### 🔑 AI Provider & API Keys")
+    
+    provider_options = [
+        "Built-in Offline Engine (Zero Key)",
+        "Google Gemini",
+        "OpenAI",
+        "Groq",
+        "Anthropic Claude",
+        "Ollama / Local Endpoint"
+    ]
+    selected_provider_label = st.selectbox(
+        "Select LLM Provider:",
+        provider_options,
+        index=0
+    )
+
+    provider_key_map = {
+        "Built-in Offline Engine (Zero Key)": "offline",
+        "Google Gemini": "gemini",
+        "OpenAI": "openai",
+        "Groq": "groq",
+        "Anthropic Claude": "anthropic",
+        "Ollama / Local Endpoint": "ollama"
+    }
+    active_provider = provider_key_map[selected_provider_label]
+
+    api_key_val = ""
+    model_name_val = ""
+    custom_endpoint_val = ""
+
+    if active_provider != "offline":
+        if active_provider == "gemini":
+            api_key_val = st.text_input("Gemini API Key:", type="password", placeholder="AIzaSy...", help="Get from Google AI Studio")
+            model_name_val = st.text_input("Model Name:", value="gemini-1.5-flash")
+        elif active_provider == "openai":
+            api_key_val = st.text_input("OpenAI API Key:", type="password", placeholder="sk-...", help="Get from OpenAI Platform")
+            model_name_val = st.text_input("Model Name:", value="gpt-4o-mini")
+        elif active_provider == "groq":
+            api_key_val = st.text_input("Groq API Key:", type="password", placeholder="gsk_...", help="Get from Groq Console")
+            model_name_val = st.text_input("Model Name:", value="llama-3.3-70b-versatile")
+        elif active_provider == "anthropic":
+            api_key_val = st.text_input("Anthropic API Key:", type="password", placeholder="sk-ant-...", help="Get from Anthropic Console")
+            model_name_val = st.text_input("Model Name:", value="claude-3-5-sonnet-20241022")
+        elif active_provider == "ollama":
+            custom_endpoint_val = st.text_input("Ollama Endpoint:", value="http://localhost:11434")
+            model_name_val = st.text_input("Model Name:", value="llama3")
+
+        if st.button("🔌 Test API Connection", use_container_width=True):
+            with st.spinner("Testing connection..."):
+                ok, msg = AIChatEngine.test_api_connection(
+                    active_provider, api_key_val, model_name_val, custom_endpoint_val
+                )
+                if ok:
+                    st.success(f"✔ {msg}")
+                else:
+                    st.error(f"✖ {msg}")
+
+    # Persist in session state
+    st.session_state["active_provider"] = active_provider
+    st.session_state["api_key"] = api_key_val
+    st.session_state["model_name"] = model_name_val
+    st.session_state["custom_endpoint"] = custom_endpoint_val
+
+    st.markdown("---")
     st.markdown("#### 📂 Load Past Processed Dataset")
     saved_datasets = HistoryLoader.list_saved_datasets()
     
@@ -158,7 +222,7 @@ with st.sidebar:
 
 # ---------------- MAIN HEADER ----------------
 st.markdown('<div class="main-header">Universal PDF to Tabular & AI Dataset Studio</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">Lossless PDF Ingestion • Executable AI Data Chat • Past Outputs Explorer • Multi-sheet Excel</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-header">Lossless PDF Ingestion • Executable AI Data Chat • API Connectors (Gemini/OpenAI/Claude/Groq/Ollama) • Past Outputs</div>', unsafe_allow_html=True)
 
 # Handle Loading Historical Dataset
 if load_history_btn and saved_datasets:
@@ -283,7 +347,7 @@ if st.session_state.get("trigger_process", False) and "active_pdf_path" in st.se
     st.session_state["chat_messages"] = [
         {
             "role": "assistant",
-            "content": f"👋 Hello! I have indexed all **{extracted_doc.num_pages} pages**, **{len(extracted_doc.tables)} tables**, and **{len(extracted_doc.key_values)} attributes** from `{file_name}` in real time. Ask me questions, request statistical summaries, or ask me to plot interactive charts!",
+            "content": f"👋 Hello! I have indexed all **{extracted_doc.num_pages} pages**, **{len(extracted_doc.tables)} tables**, and **{len(extracted_doc.key_values)} attributes** from `{file_name}` in real time. Connected to **{selected_provider_label}**.",
             "code": None,
             "chart_df": None
         }
@@ -327,7 +391,7 @@ if "extracted_doc" in st.session_state:
 
     # --- TAB 1: AI DATA CHAT & CODE RUNNER ---
     with tab_chat:
-        st.markdown("### 💬 Chat with your PDF & Real-time Code Execution")
+        st.markdown(f"### 💬 Chat with your PDF (Powered by: `{selected_provider_label}`)")
         st.markdown("Ask analytical questions, calculate metrics, or plot visual charts executed directly against the in-memory dataset.")
 
         # Quick Suggested Prompts
@@ -376,8 +440,14 @@ if "extracted_doc" in st.session_state:
                 st.session_state["chat_engine"] = chat_engine
 
             with st.chat_message("assistant"):
-                with st.spinner("Analyzing dataset & executing real-time query..."):
-                    ai_response = chat_engine.answer_query(effective_query)
+                with st.spinner(f"Analyzing dataset with {selected_provider_label}..."):
+                    ai_response = chat_engine.answer_query(
+                        user_query=effective_query,
+                        api_key=st.session_state.get("api_key"),
+                        provider=st.session_state.get("active_provider", "offline"),
+                        model_name=st.session_state.get("model_name"),
+                        custom_endpoint=st.session_state.get("custom_endpoint")
+                    )
                     st.markdown(ai_response["answer"])
 
                     chart_to_render = None
@@ -605,10 +675,8 @@ if "extracted_doc" in st.session_state:
             )
 
 else:
-    # Landing page when no PDF is loaded yet
     st.info("👈 Upload a PDF from the sidebar, select a **Past Processed Dataset**, or click **'📄 Load Sample Financial PDF'** to begin.")
     
-    # Show Past Datasets Preview on landing page
     past_datasets = HistoryLoader.list_saved_datasets()
     if past_datasets:
         st.markdown("### 📁 Recently Generated Datasets on Disk")
