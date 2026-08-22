@@ -150,6 +150,19 @@ result = df['Quarter'].tolist()
         self.assertIsNotNone(calc_res["code"])
         self.assertTrue(calc_res["code_result"]["success"])
 
+    def test_07_history_loader(self):
+        """Tests scanning and loading previously exported output datasets."""
+        from extractor.history_loader import HistoryLoader
+        # List datasets
+        datasets = HistoryLoader.list_saved_datasets(search_dirs=["./sample_output", "./test_output"])
+        self.assertGreater(len(datasets), 0)
+
+        # Load first dataset
+        first_ds = datasets[0]
+        loaded_doc, loaded_rag, loaded_excel = HistoryLoader.load_saved_dataset(first_ds["path"])
+        self.assertGreater(len(loaded_doc.tables), 0)
+        self.assertIsNotNone(loaded_doc.file_name)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,4 +1,4 @@
-"""Universal Lossless PDF to Excel/CSV and AI-Ready Dataset Studio with Real-time Processing, Logs, and Executable AI Chat."""
+"""Universal Lossless PDF to Excel/CSV and AI-Ready Dataset Studio with Real-time Processing, Logs, Executable AI Chat, and Past Outputs Explorer."""
 
 import os
 import io
@@ -12,6 +12,7 @@ import streamlit as st
 
 from extractor.pdf_parser import PDFParser
 from extractor.ai_chat_engine import AIChatEngine
+from extractor.history_loader import HistoryLoader
 from converters.tabular_exporter import TabularExporter
 from converters.ai_dataset_builder import AIDatasetBuilder
 from create_sample_pdf import generate_test_pdf
@@ -87,15 +88,12 @@ st.markdown("""
         margin-bottom: 0.5rem;
         border-radius: 0 8px 8px 0;
     }
-    .chip-btn {
-        display: inline-block;
-        background-color: #EFF6FF;
-        color: #1D4ED8;
-        border: 1px solid #BFDBFE;
-        border-radius: 20px;
-        padding: 4px 12px;
-        font-size: 0.82rem;
-        margin: 2px;
+    .history-card {
+        background-color: #F8FAFC;
+        border: 1px solid #E2E8F0;
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 0.75rem;
     }
 </style>
 """, unsafe_allow_html=True)
@@ -105,15 +103,16 @@ def create_download_zip(doc, excel_path, output_dir) -> io.BytesIO:
     """Creates an in-memory ZIP archive containing all tabular and AI dataset artifacts."""
     zip_buffer = io.BytesIO()
     with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
-        if os.path.exists(excel_path):
+        if excel_path and os.path.exists(excel_path):
             zip_file.write(excel_path, arcname=os.path.basename(excel_path))
 
-        for root, _, files in os.walk(output_dir):
-            for file in files:
-                file_full = os.path.join(root, file)
-                rel_path = os.path.relpath(file_full, output_dir)
-                if not rel_path.endswith(".xlsx"):
-                    zip_file.write(file_full, arcname=rel_path)
+        if output_dir and os.path.exists(output_dir):
+            for root, _, files in os.walk(output_dir):
+                for file in files:
+                    file_full = os.path.join(root, file)
+                    rel_path = os.path.relpath(file_full, output_dir)
+                    if not rel_path.endswith(".xlsx"):
+                        zip_file.write(file_full, arcname=rel_path)
 
     zip_buffer.seek(0)
     return zip_buffer
@@ -122,7 +121,7 @@ def create_download_zip(doc, excel_path, output_dir) -> io.BytesIO:
 # ---------------- SIDEBAR CONTROLS ----------------
 with st.sidebar:
     st.markdown("### ⚡ Studio Controls")
-    st.markdown("Upload any PDF document to extract **100% of data** into tabular formats and chat with live datasets.")
+    st.markdown("Upload a PDF to extract **100% of data** or load previously generated datasets.")
 
     uploaded_files = st.file_uploader(
         "Upload PDF Document(s)",
@@ -141,9 +140,51 @@ with st.sidebar:
     sample_btn = st.button("📄 Load Sample Financial PDF", use_container_width=True)
     process_btn = st.button("🚀 Process & Build Datasets", type="primary", use_container_width=True)
 
+    st.markdown("---")
+    st.markdown("#### 📂 Load Past Processed Dataset")
+    saved_datasets = HistoryLoader.list_saved_datasets()
+    
+    if saved_datasets:
+        history_names = [f"{d['name']} ({d['created_at'].split()[0]})" for d in saved_datasets]
+        selected_hist_idx = st.selectbox(
+            "Select Past Run:",
+            range(len(history_names)),
+            format_func=lambda x: history_names[x]
+        )
+        load_history_btn = st.button("⚡ Load into Workspace & Chat", use_container_width=True)
+    else:
+        st.caption("No past outputs found on disk yet.")
+        load_history_btn = False
+
 # ---------------- MAIN HEADER ----------------
 st.markdown('<div class="main-header">Universal PDF to Tabular & AI Dataset Studio</div>', unsafe_allow_html=True)
-st.markdown('<div class="sub-header">Real-time Lossless Extraction • Executable AI Data Chat • Multi-sheet Excel • RAG Datasets</div>', unsafe_allow_html=True)
+st.markdown('<div class="sub-header">Lossless PDF Ingestion • Executable AI Data Chat • Past Outputs Explorer • Multi-sheet Excel</div>', unsafe_allow_html=True)
+
+# Handle Loading Historical Dataset
+if load_history_btn and saved_datasets:
+    target_ds = saved_datasets[selected_hist_idx]
+    with st.spinner(f"Loading '{target_ds['name']}' from disk..."):
+        loaded_doc, loaded_rag, loaded_excel = HistoryLoader.load_saved_dataset(target_ds["path"])
+        
+        chat_engine = AIChatEngine(loaded_doc, loaded_rag)
+        st.session_state["extracted_doc"] = loaded_doc
+        st.session_state["excel_path"] = loaded_excel or ""
+        st.session_state["doc_out_dir"] = target_ds["path"]
+        st.session_state["rag_chunks"] = loaded_rag
+        st.session_state["chat_engine"] = chat_engine
+        st.session_state["conversion_logs"] = [
+            f"<div class='log-entry'><span class='log-success'>✅ Loaded '{target_ds['name']}' from disk ({len(loaded_doc.tables)} tables, {len(loaded_doc.key_values)} entities).</span></div>"
+        ]
+        st.session_state["chat_messages"] = [
+            {
+                "role": "assistant",
+                "content": f"📂 Loaded historical dataset **`{target_ds['name']}`** ({loaded_doc.num_pages} pages, {len(loaded_doc.tables)} tables) from past run on `{target_ds['created_at']}`. Ask me any question or analysis query!",
+                "code": None,
+                "chart_df": None
+            }
+        ]
+        st.session_state["trigger_process"] = False
+    st.success(f"Loaded '{target_ds['name']}'! Workspace and AI Chat are ready.")
 
 # Handle Sample PDF generation
 if sample_btn:
@@ -170,7 +211,7 @@ if process_btn:
     elif "active_pdf_path" in st.session_state:
         st.session_state["trigger_process"] = True
     else:
-        st.warning("Please upload a PDF file or click 'Load Sample Financial PDF' to proceed.")
+        st.warning("Please upload a PDF file or select a past dataset to proceed.")
 
 # Process execution with REAL-TIME PROGRESS & LIVE LOGS
 if st.session_state.get("trigger_process", False) and "active_pdf_path" in st.session_state:
@@ -252,8 +293,8 @@ if st.session_state.get("trigger_process", False) and "active_pdf_path" in st.se
 # Display Results if available
 if "extracted_doc" in st.session_state:
     extracted_doc = st.session_state["extracted_doc"]
-    excel_path = st.session_state["excel_path"]
-    doc_out_dir = st.session_state["doc_out_dir"]
+    excel_path = st.session_state.get("excel_path", "")
+    doc_out_dir = st.session_state.get("doc_out_dir", "")
 
     # Summary Metrics
     st.markdown("---")
@@ -273,13 +314,14 @@ if "extracted_doc" in st.session_state:
     st.markdown("<br>", unsafe_allow_html=True)
 
     # ---------------- INTERACTIVE TABS ----------------
-    tab_chat, tab_tables, tab_ai, tab_kvs, tab_text, tab_logs, tab_download = st.tabs([
+    tab_chat, tab_tables, tab_ai, tab_kvs, tab_text, tab_logs, tab_past, tab_download = st.tabs([
         "💬 AI Data Chat & Code Runner",
         "📊 Extracted Tables",
         "🤖 AI & RAG Datasets",
         "🔑 Key-Values & Entities",
         "📝 Document Hierarchy",
         "📟 Live Console Logs",
+        "📁 Past Outputs Explorer",
         "📥 Download Center"
     ])
 
@@ -307,11 +349,9 @@ if "extracted_doc" in st.session_state:
 
         st.markdown("---")
 
-        # Initialize chat message list if needed
         if "chat_messages" not in st.session_state:
             st.session_state["chat_messages"] = []
 
-        # Display Chat History
         for msg in st.session_state["chat_messages"]:
             with st.chat_message(msg["role"]):
                 st.markdown(msg["content"])
@@ -322,17 +362,14 @@ if "extracted_doc" in st.session_state:
                     st.markdown("**📊 Generated Interactive Chart:**")
                     st.bar_chart(msg["chart_df"])
 
-        # Chat Input
         user_input = st.chat_input("Ask a question or analysis command (e.g. 'Calculate total stock valuation', 'Plot revenue')...")
         effective_query = preset_prompt or user_input
 
         if effective_query:
-            # Append User Message
             st.session_state["chat_messages"].append({"role": "user", "content": effective_query})
             with st.chat_message("user"):
                 st.markdown(effective_query)
 
-            # Generate and execute AI response
             chat_engine = st.session_state.get("chat_engine")
             if not chat_engine:
                 chat_engine = AIChatEngine(extracted_doc, st.session_state.get("rag_chunks", []))
@@ -353,7 +390,6 @@ if "extracted_doc" in st.session_state:
                         st.markdown("**📊 Generated Interactive Chart:**")
                         st.bar_chart(chart_to_render)
 
-                    # Save assistant message to history
                     st.session_state["chat_messages"].append({
                         "role": "assistant",
                         "content": ai_response["answer"],
@@ -421,12 +457,12 @@ if "extracted_doc" in st.session_state:
         ai_builder = AIDatasetBuilder()
 
         with ai_subtab_rag:
-            rag_chunks = ai_builder.build_rag_chunks(extracted_doc)
+            rag_chunks = st.session_state.get("rag_chunks") or ai_builder.build_rag_chunks(extracted_doc)
             st.markdown(f"**Total RAG Chunks Generated:** {len(rag_chunks)} (Markdown tables with token estimates)")
             for chunk in rag_chunks:
-                with st.expander(f"📌 Chunk {chunk['chunk_index']} • {chunk['chunk_type'].upper()} • Page {chunk['page_number']} (~{chunk['token_estimate']} tokens)"):
-                    st.markdown(chunk["content"])
-                    st.json(chunk["metadata"])
+                with st.expander(f"📌 Chunk {chunk.get('chunk_index', 1)} • {chunk.get('chunk_type', 'TEXT').upper()} • Page {chunk.get('page_number', 1)} (~{chunk.get('token_estimate', 0)} tokens)"):
+                    st.markdown(chunk.get("content", ""))
+                    st.json(chunk.get("metadata", {}))
 
         with ai_subtab_instruct:
             instruct_samples = ai_builder.build_instruction_dataset(extracted_doc)
@@ -471,7 +507,7 @@ if "extracted_doc" in st.session_state:
         for p in extracted_doc.pages:
             all_blocks.extend(p.text_blocks)
         
-        block_types = list(set(b.block_type for b in all_blocks))
+        block_types = list(set(b.block_type for b in all_blocks)) if all_blocks else []
         filter_type = st.multiselect("Filter Block Types:", block_types, default=block_types)
 
         filtered_blocks = [b for b in all_blocks if b.block_type in filter_type]
@@ -484,23 +520,68 @@ if "extracted_doc" in st.session_state:
 
     # --- TAB 6: LIVE CONSOLE LOGS ---
     with tab_logs:
-        st.markdown("### 📟 Live Execution Console Logs")
+        st.markdown("### 📟 Execution Console Logs")
         if "conversion_logs" in st.session_state:
             terminal_html = f"<div class='terminal-box'>{''.join(st.session_state['conversion_logs'])}</div>"
             st.markdown(terminal_html, unsafe_allow_html=True)
         else:
-            st.info("No logs recorded yet. Process a PDF to view console logs.")
+            st.info("No logs recorded yet.")
 
-    # --- TAB 7: DOWNLOAD CENTER ---
+    # --- TAB 7: PAST OUTPUTS EXPLORER ---
+    with tab_past:
+        st.markdown("### 📁 All Previously Generated Datasets on Disk")
+        past_datasets = HistoryLoader.list_saved_datasets()
+        if past_datasets:
+            for p_ds in past_datasets:
+                with st.container():
+                    st.markdown(f"""
+                    <div class="history-card">
+                        <h4 style="margin-top:0; color:#1E3A8A;">📄 {p_ds['name']}</h4>
+                        <div style="font-size:0.85rem; color:#64748B; margin-bottom:8px;">
+                            🕒 Generated: <strong>{p_ds['created_at']}</strong> • 📊 Tables: <strong>{p_ds['tables_count']}</strong> • 📦 Parquet: <strong>{p_ds['parquet_count']}</strong>
+                        </div>
+                    </div>
+                    """, unsafe_allow_html=True)
+                    
+                    h_col1, h_col2, h_col3 = st.columns([2, 2, 4])
+                    with h_col1:
+                        if st.button(f"⚡ Load '{p_ds['name']}'", key=f"btn_load_{p_ds['name']}"):
+                            loaded_doc, loaded_rag, loaded_excel = HistoryLoader.load_saved_dataset(p_ds["path"])
+                            st.session_state["extracted_doc"] = loaded_doc
+                            st.session_state["excel_path"] = loaded_excel or ""
+                            st.session_state["doc_out_dir"] = p_ds["path"]
+                            st.session_state["rag_chunks"] = loaded_rag
+                            st.session_state["chat_engine"] = AIChatEngine(loaded_doc, loaded_rag)
+                            st.session_state["chat_messages"] = [
+                                {
+                                    "role": "assistant",
+                                    "content": f"📂 Loaded **`{p_ds['name']}`** from history. Ask me anything!",
+                                    "code": None,
+                                    "chart_df": None
+                                }
+                            ]
+                            st.rerun()
+                    with h_col2:
+                        zip_history = create_download_zip(None, p_ds["excel_file"], p_ds["path"])
+                        st.download_button(
+                            label=f"📦 Download ZIP",
+                            data=zip_history.getvalue(),
+                            file_name=f"{p_ds['name']}_dataset_bundle.zip",
+                            mime="application/zip",
+                            key=f"dl_zip_{p_ds['name']}"
+                        )
+                    st.markdown("---")
+        else:
+            st.info("No previously generated datasets found on disk.")
+
+    # --- TAB 8: DOWNLOAD CENTER ---
     with tab_download:
         st.markdown("### 📥 Download All Generated Datasets")
-        st.markdown("Download individual files or the full bundled package containing Excel, CSVs, Parquet, and AI datasets.")
-
         d_col1, d_col2 = st.columns(2)
 
         with d_col1:
             st.markdown("#### 📊 Tabular Exports")
-            if os.path.exists(excel_path):
+            if excel_path and os.path.exists(excel_path):
                 with open(excel_path, "rb") as f:
                     excel_bytes = f.read()
                 st.download_button(
@@ -523,14 +604,37 @@ if "extracted_doc" in st.session_state:
                 use_container_width=True
             )
 
-elif not st.session_state.get("trigger_process", False):
-    st.info("👈 Upload a PDF file from the sidebar or click **'📄 Load Sample Financial PDF'** to begin.")
+else:
+    # Landing page when no PDF is loaded yet
+    st.info("👈 Upload a PDF from the sidebar, select a **Past Processed Dataset**, or click **'📄 Load Sample Financial PDF'** to begin.")
     
-    st.markdown("""
-    ### 🌟 Real-time Lossless Processing & Executable AI Chat:
-    1. **Interactive AI Data Chat**: Ask questions, calculate metrics, and plot real-time charts executed directly on the in-memory dataset.
-    2. **Streaming Visual Feedback**: Watch every page, table grid, and OCR process live with time-stamped terminal logs.
-    3. **Lossless Dual Ingestion**: Employs `pdfplumber` + `PyMuPDF` with `pytesseract` OCR to read all tables, text hierarchies, and metadata without dropping content.
-    4. **Structured Tabular Outputs**: Exports every table to **Excel (.xlsx)** with auto-adjusted styling, individual **CSVs**, and columnar **Parquet** files.
-    5. **AI-Ready Formats**: Builds atomic **RAG chunks** formatted with GitHub-flavored Markdown tables and generates **LLM instruction-tuning QA pairs** (Alpaca + OpenAI ChatML).
-    """)
+    # Show Past Datasets Preview on landing page
+    past_datasets = HistoryLoader.list_saved_datasets()
+    if past_datasets:
+        st.markdown("### 📁 Recently Generated Datasets on Disk")
+        for p_ds in past_datasets[:3]:
+            with st.container():
+                st.markdown(f"""
+                <div class="history-card">
+                    <h4 style="margin-top:0; color:#1E3A8A;">📄 {p_ds['name']}</h4>
+                    <div style="font-size:0.85rem; color:#64748B;">
+                        🕒 Created: <strong>{p_ds['created_at']}</strong> • 📊 Tables: <strong>{p_ds['tables_count']}</strong> • 📦 Parquet: <strong>{p_ds['parquet_count']}</strong>
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+                if st.button(f"⚡ Load '{p_ds['name']}' into Studio & AI Chat", key=f"landing_load_{p_ds['name']}", use_container_width=True):
+                    loaded_doc, loaded_rag, loaded_excel = HistoryLoader.load_saved_dataset(p_ds["path"])
+                    st.session_state["extracted_doc"] = loaded_doc
+                    st.session_state["excel_path"] = loaded_excel or ""
+                    st.session_state["doc_out_dir"] = p_ds["path"]
+                    st.session_state["rag_chunks"] = loaded_rag
+                    st.session_state["chat_engine"] = AIChatEngine(loaded_doc, loaded_rag)
+                    st.session_state["chat_messages"] = [
+                        {
+                            "role": "assistant",
+                            "content": f"📂 Loaded **`{p_ds['name']}`** from history. Ask me anything!",
+                            "code": None,
+                            "chart_df": None
+                        }
+                    ]
+                    st.rerun()
